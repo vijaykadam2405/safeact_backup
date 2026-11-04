@@ -1,0 +1,96 @@
+import type { ModelDefinition } from './model'
+
+export type CameraProtocol = 'rtsp' | 'onvif' | 'http-mjpeg' | 'webrtc' | 'usb' | 'file'
+export type CameraStatus = 'online' | 'degraded' | 'offline' | 'disabled'
+
+export interface CameraHealth {
+  lastSeen: string
+  fpsActual: number
+  bitrateMbps: number
+  dropRatePct: number
+  uptime24hPct: number
+  lastError?: string
+}
+
+/**
+ * Admin-only record. Connection details are secrets: shared viewers must never
+ * receive this type, only `CameraSummary` from the analytics projection.
+ */
+export interface Camera {
+  id: string
+  siteId: string
+  name: string
+  zone: string
+  protocol: CameraProtocol
+  host: string
+  port?: number
+  streamUrl: string
+  /** Opaque reference; the credential itself never reaches the frontend. */
+  credentialsRef?: string
+  width: number
+  height: number
+  fps: number
+  codec: 'h264' | 'h265' | 'mjpeg'
+  mmPerPx?: number
+  tags: string[]
+  status: CameraStatus
+  health: CameraHealth
+}
+
+export interface CameraAssignment {
+  cameraId: string
+  instanceId: string
+  /** The module this was assigned under. Without it the assignment counts for every module that uses the model. */
+  moduleId?: string
+  enabledClasses: string[]
+  thresholdOverrides: Record<string, number>
+}
+
+export type Compatibility = { ok: boolean; reasons: string[] }
+
+/** Derived, never stored. */
+export function cameraCompatibility(camera: Camera, def: ModelDefinition): Compatibility {
+  const reasons: string[] = []
+  if (camera.status === 'disabled') reasons.push('camera is disabled')
+  if (def.requires.minWidth && camera.width < def.requires.minWidth) reasons.push(`needs width of at least ${def.requires.minWidth}px`)
+  if (def.requires.minFps && camera.fps < def.requires.minFps) reasons.push(`needs at least ${def.requires.minFps} fps`)
+  if (def.requires.needsScale && !camera.mmPerPx) reasons.push('needs a mm-per-pixel calibration')
+  if (def.status === 'absent') reasons.push('model is not trained')
+  return { ok: reasons.length === 0, reasons }
+}
+
+const SCHEMES: Record<CameraProtocol, string[]> = {
+  rtsp: ['rtsp://', 'rtsps://'],
+  onvif: ['http://', 'https://'],
+  'http-mjpeg': ['http://', 'https://'],
+  webrtc: ['http://', 'https://', 'wss://'],
+  usb: ['/dev/', 'usb:'],
+  file: ['file:', '/', './'],
+}
+
+export function validateCamera(input: Partial<Camera>): string[] {
+  const errors: string[] = []
+  if (!input.name?.trim()) errors.push('Name is required.')
+  if (!input.zone?.trim()) errors.push('Zone is required.')
+  if (!input.protocol) errors.push('Protocol is required.')
+  else if (!input.streamUrl || !SCHEMES[input.protocol].some(prefix => input.streamUrl!.startsWith(prefix))) errors.push(`Stream URL must start with ${SCHEMES[input.protocol].join(' or ')}.`)
+  if (!input.host?.trim()) errors.push('Host or address is required.')
+  if (input.port !== undefined && (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) errors.push('Port must be 1-65535.')
+  if (!input.width || !input.height || input.width < 160 || input.height < 120) errors.push('Resolution is too small.')
+  if (!input.fps || input.fps < 1 || input.fps > 120) errors.push('Frame rate must be 1-120.')
+  return errors
+}
+
+/** Safe projection for any screen that may be seen by a non-admin. */
+export interface CameraSummary { id: string; name: string; zone: string; status: CameraStatus }
+export const toCameraSummary = (camera: Camera): CameraSummary => ({ id: camera.id, name: camera.name, zone: camera.zone, status: camera.status })
+
+/** Cameras running each module, derived from model assignments so there is one source of truth. */
+export function moduleAssignment(assignments: CameraAssignment[], modelModules: Record<string, string[]>, siteId: string): Record<string, string[]> {
+  const out: Record<string, Set<string>> = {}
+  for (const item of assignments) {
+    const modelId = item.instanceId.startsWith(`${siteId}:`) ? item.instanceId.slice(siteId.length + 1) : item.instanceId
+    for (const moduleId of item.moduleId ? [item.moduleId] : modelModules[modelId] ?? []) (out[moduleId] ??= new Set()).add(item.cameraId)
+  }
+  return Object.fromEntries(Object.entries(out).map(([moduleId, ids]) => [moduleId, [...ids]]))
+}

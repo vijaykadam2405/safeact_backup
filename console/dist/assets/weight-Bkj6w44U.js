@@ -1,0 +1,1 @@
+function l(n,t){const e=Number(n.replaceAll(",","")),i=Number(t.replaceAll(",","")),r=n.trim()!==""&&t.trim()!==""&&Number.isFinite(e)&&Number.isFinite(i)&&e>0&&i>=0&&e>=i;return{grossKg:e,tareKg:i,netKg:r?e-i:null,valid:r}}export{l as i};

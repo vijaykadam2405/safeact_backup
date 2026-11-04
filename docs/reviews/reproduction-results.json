@@ -1,0 +1,12 @@
+{
+  "reproduced": 6,
+  "results": [
+    "Unknown transaction ID renders a completed unrelated transaction instead of not-found.",
+    "Outbound final review ignores the saved driver/material draft and renders Rajesh Kumar.",
+    "A 5 MT discrepancy is labelled Within Tolerance for a ±200 kg limit.",
+    "Valid JSON with a non-array vehicles collection crashes the vehicle directory.",
+    "Unknown driver ID silently opens the first driver profile.",
+    "Valid JSON with a numeric session userId crashes session initialization."
+  ],
+  "limitation": "SSR reproductions verify render/data handling. Click sequences, file uploads, and concurrent tabs were reviewed statically, not exercised by this script."
+}

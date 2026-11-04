@@ -1,0 +1,93 @@
+/* ============================================================================
+   Discovery review queue.
+   A task screen, not a dashboard: the image gets the space, everything else
+   is kept to the edges, and nothing needs a confirmation click.
+   ========================================================================= */
+
+.review { display: flex; flex-direction: column; gap: 14px; }
+
+.rv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.rv-head h1 { font-size: 23px; font-weight: 700; }
+.rv-head p { margin: 4px 0 0; color: var(--ink-3); font-size: 12px; font-family: var(--font-data); }
+
+.rv-progress { min-width: 268px; display: flex; flex-direction: column; gap: 5px; }
+.rvp-bar { height: 5px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
+.rvp-bar i { display: block; height: 100%; background: var(--accent); transition: width 0.25s; }
+.rvp-nums { font-size: 12px; color: var(--ink-3); }
+.rvp-nums b { color: var(--ink); font-size: 14px; }
+.rvp-counts { display: flex; gap: 11px; font-size: 11px; flex-wrap: wrap; }
+.rvp-counts .ok { color: var(--ok); }
+.rvp-counts .no { color: var(--crit); }
+.rvp-counts .adj { color: var(--accent); }
+.rvp-counts .uns { color: var(--warn); }
+
+.rv-body { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 14px; align-items: start; }
+
+.rv-stage { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
+.rv-svg { width: 100%; height: auto; display: block; border-radius: 2px; touch-action: none; }
+
+/* Other proposals in the same frame: visible as context, never competing
+   with the one being judged. */
+.rv-other { fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-dasharray: 6 5; opacity: 0.55; }
+
+.rv-box { fill: rgb(14 138 147 / 0.10); stroke: var(--accent-hi); stroke-width: 3; }
+.rv-box.editing { cursor: move; stroke-dasharray: 8 4; fill: rgb(14 138 147 / 0.18); }
+
+.rv-handle { fill: var(--surface); stroke: var(--accent-hi); stroke-width: 2.5; }
+.h-nw, .h-se { cursor: nwse-resize; }
+.h-ne, .h-sw { cursor: nesw-resize; }
+
+.rv-nobox {
+  margin-top: 9px; padding: 9px 12px; background: var(--surface-2);
+  border-left: 2px solid var(--warn); border-radius: 0 var(--r) var(--r) 0;
+  font-size: 12.5px; color: var(--ink-2);
+}
+
+.rv-side { display: flex; flex-direction: column; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r); }
+.rvs-sec { padding: 13px 15px; border-bottom: 1px solid var(--line-soft); }
+.rvs-sec:last-child { border-bottom: 0; }
+.rvs-sec h4 {
+  font-size: 9.5px; letter-spacing: 0.11em; text-transform: uppercase;
+  color: var(--ink-3); font-weight: 600; margin-bottom: 9px;
+}
+.rvs-note { margin: 0; font-size: 11.5px; color: var(--ink-3); line-height: 1.5; }
+
+.rv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.rva {
+  display: flex; align-items: center; gap: 7px; justify-content: flex-start;
+  padding: 9px 10px; border: 1px solid var(--line); background: var(--surface);
+  border-radius: var(--r); cursor: pointer; font-size: 12.5px; font-weight: 500;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.rva:hover:not(:disabled) { border-color: var(--accent); }
+.rva:disabled { opacity: 0.42; cursor: not-allowed; }
+.rva.ok:hover:not(:disabled) { border-color: var(--ok); color: var(--ok); }
+.rva.no:hover:not(:disabled) { border-color: var(--crit); color: var(--crit); }
+.rva.uns:hover:not(:disabled) { border-color: var(--warn); color: var(--warn); }
+.rva.wide { grid-column: 1 / -1; margin-top: 7px; justify-content: center; }
+.rva.sm { padding: 5px 9px; font-size: 11.5px; }
+
+kbd {
+  font-family: var(--font-data); font-size: 10.5px; font-weight: 600;
+  background: var(--surface-3); color: var(--ink-2); border-radius: 3px;
+  padding: 2px 6px; border: 1px solid var(--line); line-height: 1.3;
+}
+
+.rv-editbar {
+  margin-top: 9px; padding: 9px 10px; background: var(--accent-wash);
+  border-radius: var(--r); font-size: 11.5px; color: var(--ink-2);
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+
+.rv-keys { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.rv-keys span { color: var(--ink-3); }
+
+.rv-empty { padding: 48px 20px; text-align: center; color: var(--ink-2); }
+.rv-empty h2 { font-size: 18px; margin-bottom: 8px; }
+.rv-empty p { max-width: 54ch; margin: 0 auto; font-size: 13px; color: var(--ink-3); }
+.rv-empty code { font-family: var(--font-data); font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 2px; }
+
+@media (max-width: 1100px) {
+  .rv-body { grid-template-columns: minmax(0, 1fr); }
+}

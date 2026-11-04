@@ -1,0 +1,386 @@
+import type { ModuleDef } from './types'
+
+/**
+ * Detection modules.
+ *
+ * A module is a grouping for the operator, not a runtime boundary. Several
+ * modules commonly run on one camera and share a decode. A capability names
+ * the models it needs by id; whether it can be offered is worked out by the
+ * resolver, so nothing here states availability.
+ */
+export const MODULES: ModuleDef[] = [
+  {
+    id: 'access',
+    name: 'Access & ANPR',
+    icon: 'anpr',
+    tagline: 'Reads plates at the gate and ties every vehicle movement to a gate pass.',
+    blurb:
+      'A three-stage cascade: find the plate, find each text row inside it as an oriented quad, then read the stitched strip. The row stage is what makes two-row Indian motorcycle plates legible.',
+    capabilities: [
+      {
+        id: 'plate-read',
+        name: 'Plate detection and read',
+        description: 'Full ANPR cascade, plate to string.',
+        requires: ['plate-det', 'plate-rows', 'plate-ocr'],
+        emits: ['vehicle.plate_read'],
+        defaultOn: true,
+      },
+      {
+        id: 'direction',
+        name: 'Direction and dwell',
+        description: 'Entry against exit from track direction, and time held inside the gate zone.',
+        requires: ['zone-rule'],
+        emits: ['vehicle.entered', 'vehicle.exited', 'vehicle.dwell_exceeded'],
+        overhead: 0.2,
+        defaultOn: true,
+      },
+      {
+        id: 'gate-list',
+        name: 'Whitelist and blacklist',
+        description: 'Match the read against the gate-pass register.',
+        requires: ['plate-ocr'],
+        emits: ['vehicle.unlisted', 'vehicle.blacklisted'],
+        overhead: 0.05,
+        defaultOn: true,
+        sharesPassWith: 'plate-read',
+      },
+      {
+        id: 'vehicle-class',
+        name: 'Vehicle classification',
+        description: 'truck · car · bus · lcv, from the D1 detector.',
+        requires: ['vehicle-det'],
+        emits: ['vehicle.classified'],
+      },
+      {
+        id: 'mixer-type',
+        name: 'Tanker and mixer sub-type',
+        description: 'Transit mixer against flatbed against tipper.',
+        requires: ['mixer-subtype'],
+        emits: ['vehicle.subtype'],
+      },
+      {
+        id: 'seal',
+        name: 'Container seal check',
+        description: 'Seal present and intact on despatch.',
+        requires: ['seal-check'],
+        emits: ['despatch.seal_missing'],
+      },
+    ],
+  },
+
+  {
+    id: 'ppe',
+    name: 'PPE & Personnel',
+    icon: 'ppe',
+    tagline: 'Who is on the floor, what they are wearing, and what caught fire.',
+    blurb:
+      'Single-pass detection beat the crop cascade on plant footage by every measure: 84.7% worn-gear recall against 35.0%, at less than half the latency. The cascade lost because the detector is frame-trained, so upscaled crops are out of distribution.',
+    capabilities: [
+      {
+        id: 'presence',
+        name: 'Person presence and count',
+        description: 'Baseline for every other rule in this module.',
+        requires: ['ppe-det'],
+        emits: ['person.detected'],
+        defaultOn: true,
+      },
+      {
+        id: 'head-ppe',
+        name: 'Head protection',
+        description: 'helmet · face_shield · face_mask',
+        requires: ['ppe-det'],
+        emits: ['ppe.head_missing'],
+        defaultOn: true,
+        sharesPassWith: 'presence',
+      },
+      {
+        id: 'body-ppe',
+        name: 'Body protection',
+        description: 'safety_vest · gloves · safety_shoes',
+        requires: ['ppe-det'],
+        emits: ['ppe.body_missing'],
+        defaultOn: true,
+        sharesPassWith: 'presence',
+      },
+      {
+        id: 'fire',
+        name: 'Fire and smoke',
+        description: 'Intended to run on every camera regardless of module.',
+        requires: ['fire-smoke'],
+        emits: ['hazard.fire', 'hazard.smoke'],
+        defaultOn: true,
+      },
+      {
+        id: 'spill',
+        name: 'Spill on floor',
+        description: 'Wet or granular spill in walkways.',
+        requires: ['ppe-det'],
+        emits: ['hazard.spill'],
+        sharesPassWith: 'presence',
+      },
+      {
+        id: 'part-gating',
+        name: 'Body-part gating',
+        description: 'Suppress a shoe violation when the feet are not visible in frame.',
+        requires: ['body-parts'],
+        emits: ['ppe.gated'],
+      },
+      {
+        id: 'fall',
+        name: 'Fall and slip detection',
+        description: 'Pose sequence over tracked persons.',
+        requires: ['pose-fall'],
+        emits: ['person.fall'],
+      },
+      {
+        id: 'height-permit',
+        name: 'Work-at-height permit',
+        description: 'Harness anchored when working above 1.8 m.',
+        requires: ['harness', 'pose-fall'],
+        emits: ['permit.height_breach'],
+      },
+    ],
+  },
+
+  {
+    id: 'vehicles',
+    name: 'Industrial Vehicles',
+    icon: 'vehicle',
+    tagline: 'Near-miss, loading and unloading, and what is actually in the yard.',
+    blurb:
+      'The detection half is the weak half. Person and truck classes are solid, but the mobile-plant classes the near-miss rule needs are either untrained or available only under a licence we cannot ship.',
+    capabilities: [
+      {
+        id: 'proximity',
+        name: 'Person–vehicle proximity',
+        description: 'Near-miss when a tracked person enters a vehicle swept path.',
+        requires: ['ppe-det', 'vehicle-det', 'proximity-rule'],
+        emits: ['safety.near_miss'],
+        defaultOn: true,
+      },
+      {
+        id: 'speed',
+        name: 'Yard speed estimate',
+        description: 'Homography-calibrated ground-plane speed.',
+        requires: ['vehicle-det', 'speed-rule'],
+        emits: ['vehicle.overspeed'],
+        defaultOn: true,
+      },
+      {
+        id: 'zone-entry',
+        name: 'Restricted-zone entry',
+        description: 'Polygon breach with a dwell threshold.',
+        requires: ['ppe-det', 'zone-rule'],
+        emits: ['safety.zone_breach'],
+        defaultOn: true,
+      },
+      {
+        id: 'mobile-plant',
+        name: 'Forklift and mobile plant',
+        description: 'Forklifts, loaders and the rest of the yard fleet.',
+        requires: ['forklift-det'],
+        emits: ['vehicle.plant_detected'],
+      },
+      {
+        id: 'heavy-fleet',
+        name: 'Loader, excavator, JCB, crane',
+        description: 'The heavy classes the canonical taxonomy reserves but has no data for.',
+        requires: ['heavy-plant'],
+        emits: ['vehicle.plant_detected'],
+      },
+      {
+        id: 'bay-cycle',
+        name: 'Loading and unloading state',
+        description: 'Bay occupied · tailgate down · cycle time.',
+        requires: ['bay-state', 'vehicle-det'],
+        emits: ['logistics.bay_state'],
+      },
+      {
+        id: 'yard-inventory',
+        name: 'Stockyard inventory count',
+        description: 'Count and locate precast elements by stack.',
+        requires: ['precast-element'],
+        emits: ['inventory.count'],
+      },
+    ],
+  },
+
+  {
+    id: 'defects',
+    name: 'Surface & Weld Defects',
+    icon: 'defect',
+    tagline: 'Tile a panel, classify every tile, and report where the defect is.',
+    blurb:
+      'Texture defects have no crisp boundary, so this is patch classification rather than detection. Dropping the spalling class lifted mean F1 on the classes that matter from 87.8 to 93.2, because spalling is rebar corrosion and was absorbing cracks.',
+    capabilities: [
+      {
+        id: 'concrete',
+        name: 'Concrete surface',
+        description: 'crack · honeycomb · bugholes, tiled at a fixed physical tile size.',
+        requires: ['concrete-patch'],
+        emits: ['defect.concrete'],
+        defaultOn: true,
+      },
+      {
+        id: 'metal',
+        name: 'Metal surface finish',
+        description: 'Ten classes: burrs, dents, scratches, pits and patches.',
+        requires: ['metal-surface'],
+        emits: ['defect.metal'],
+      },
+      {
+        id: 'severity',
+        name: 'Severity and extent',
+        description: 'Defect area as a share of the inspected panel.',
+        requires: ['severity-rule'],
+        emits: ['defect.severity'],
+        defaultOn: true,
+      },
+      {
+        id: 'clean',
+        name: 'Clean-surface baseline',
+        description: 'Lets the model say an area is fine. Until it exists, coverage percentages mean nothing.',
+        requires: ['clean-baseline'],
+        emits: ['defect.clean'],
+      },
+      {
+        id: 'weld',
+        name: 'Weld defects',
+        description: 'porosity · undercut · spatter · incomplete fusion.',
+        requires: ['weld-defect'],
+        emits: ['defect.weld'],
+      },
+      {
+        id: 'edge',
+        name: 'Edge damage and chipping',
+        description: 'Arris damage on demoulded elements.',
+        requires: ['edge-damage'],
+        emits: ['defect.edge'],
+      },
+      {
+        id: 'attribution',
+        name: 'Attribute defect to element',
+        description: 'Which cast panel the defect is on, not just which camera saw it.',
+        requires: ['precast-element'],
+        emits: ['defect.attributed'],
+      },
+      {
+        id: 'pcb',
+        name: 'PCB defects',
+        description: 'Pretrained tiny-defect detector, never integrated.',
+        requires: ['pcb-defect'],
+        emits: ['defect.pcb'],
+      },
+    ],
+  },
+
+  {
+    id: 'instruments',
+    name: 'Instrument Reading',
+    icon: 'meter',
+    tagline: 'Digital panels, analog dials, roller counters, and the text stamped on the part.',
+    blurb:
+      'Digital meters are solved. PP-OCRv6 reads 97.1% of panel values exactly right, scored on decimal-place accuracy rather than character error, because 93.97 read as 9397 is a 100x error that CER barely registers.',
+    capabilities: [
+      {
+        id: 'digital',
+        name: 'Digital panel meters',
+        description: 'Seven-segment and LCD, with the decimal point scored separately.',
+        requires: ['digital-meter'],
+        emits: ['reading.digital'],
+        defaultOn: true,
+      },
+      {
+        id: 'analog',
+        name: 'Analog dial gauges',
+        description: 'Needle tip, dial centre and scale endpoints resolved to an angle.',
+        requires: ['analog-gauge'],
+        emits: ['reading.analog'],
+        defaultOn: true,
+      },
+      {
+        id: 'roller',
+        name: 'Roller and mechanical counters',
+        description: 'Odometer-style drums, including part-rolled digits.',
+        requires: ['roller-counter'],
+        emits: ['reading.roller'],
+      },
+      {
+        id: 'engraved',
+        name: 'Engraved and embossed text',
+        description: 'Low-contrast part marking under raking light.',
+        requires: ['engraved-ocr'],
+        emits: ['marking.read'],
+      },
+      {
+        id: 'laser',
+        name: 'Laser-etched marking',
+        description: 'Date codes and heat numbers on steel.',
+        requires: ['laser-ocr'],
+        emits: ['marking.read'],
+      },
+      {
+        id: 'codes',
+        name: 'Barcode, QR and DataMatrix',
+        description: 'Decode, then link to the batch record.',
+        requires: ['code-decoder'],
+        emits: ['marking.code'],
+      },
+      {
+        id: 'trend',
+        name: 'Reading trend and alarm',
+        description: 'Out-of-band alarm against a setpoint.',
+        requires: ['trend-rule'],
+        emits: ['reading.out_of_band'],
+        defaultOn: true,
+      },
+    ],
+  },
+
+  {
+    id: 'metrology',
+    name: 'Metrology',
+    icon: 'metrology',
+    tagline: 'Rule-based dimensional checks against a drawing tolerance.',
+    blurb:
+      'Every check here needs a calibration target in frame and a millimetres-per-pixel scale for that camera before any number means anything. It is the same scale the concrete tiler already depends on.',
+    capabilities: [
+      {
+        id: 'calibration',
+        name: 'Camera scale calibration',
+        description: 'mm/px from a known target. Prerequisite for everything else here.',
+        requires: ['scale-calib'],
+        emits: ['camera.calibrated'],
+        defaultOn: true,
+      },
+      {
+        id: 'linear',
+        name: 'Linear dimension check',
+        description: 'Length, width and diagonal against a nominal.',
+        requires: ['scale-calib', 'dimension-rule', 'precast-element'],
+        emits: ['measure.linear'],
+      },
+      {
+        id: 'squareness',
+        name: 'Squareness and diagonal delta',
+        description: 'Corner-to-corner difference on a cast panel.',
+        requires: ['scale-calib', 'squareness-rule', 'precast-element'],
+        emits: ['measure.squareness'],
+      },
+      {
+        id: 'inserts',
+        name: 'Insert and cut-out position',
+        description: 'Position of a sleeve against the drawing.',
+        requires: ['scale-calib', 'insert-position'],
+        emits: ['measure.insert'],
+      },
+      {
+        id: 'verdict',
+        name: 'Tolerance verdict',
+        description: 'Pass or fail against a per-element tolerance band.',
+        requires: ['tolerance-rule'],
+        emits: ['measure.verdict'],
+      },
+    ],
+  },
+]

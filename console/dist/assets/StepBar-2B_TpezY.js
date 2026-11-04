@@ -1,0 +1,6 @@
+import{l as n,j as s}from"./index-C4Aoknk2.js";/**
+ * @license lucide-react v1.34.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const x=[["path",{d:"M20 6 9 17l-5-5",key:"1gmf2c"}]],r=n("check",x);function d({steps:l,current:t}){return s.jsx("div",{className:"anpr-stepbar bg-white rounded-xl border border-slate-200 shadow-sm px-6 py-4",children:s.jsx("div",{className:"flex items-center gap-0",children:l.map((a,e)=>s.jsxs("div",{className:"flex items-center flex-1 last:flex-none",children:[s.jsxs("div",{className:"flex items-center gap-2.5 flex-shrink-0",children:[s.jsx("div",{className:`w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold transition-colors flex-shrink-0 ${e<t?"bg-green-600 text-white":e===t?"bg-blue-600 text-white":"bg-slate-100 text-slate-400"}`,children:e<t?s.jsx(r,{size:14}):e+1}),s.jsxs("span",{className:`text-[12px] font-medium whitespace-nowrap ${e<t?"text-green-600":e===t?"text-blue-600 underline underline-offset-4":"text-slate-400"}`,children:[e+1,". ",a]})]}),e<l.length-1&&s.jsx("div",{className:`flex-1 mx-3 h-px ${e<t?"bg-green-400":"bg-slate-200"}`})]},e))})})}export{d as S};

@@ -1,0 +1,10 @@
+{
+  "description": "Effortlessly manage and analyze PDF documents with an intuitive interface, designed for users seeking efficient organization and insights.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

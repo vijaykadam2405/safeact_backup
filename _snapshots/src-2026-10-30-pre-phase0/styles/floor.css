@@ -1,0 +1,120 @@
+/* ============================================================================
+   Control room — the plant-floor wall display.
+   Read from across a room rather than from a desk: bigger type, higher
+   contrast, no configuration controls anywhere, and colour used only where
+   something is wrong.
+   ========================================================================= */
+
+.floor { display: flex; flex-direction: column; gap: 18px; }
+
+.floor-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 18px; flex-wrap: wrap;
+}
+.floor-head h1 { font-size: 27px; font-weight: 700; }
+.floor-head p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
+
+.floor-stats { display: flex; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.fstat { background: var(--surface); padding: 9px 16px; display: flex; flex-direction: column; min-width: 92px; }
+.fs-v { font-family: var(--font-data); font-size: 24px; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; }
+.fs-k { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+.fstat.bad .fs-v { color: var(--crit); }
+.fs-v.live { display: flex; align-items: center; gap: 7px; }
+
+.livedot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
+  flex: none; animation: breathe 2s ease-in-out infinite;
+}
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* ---------- alarm strip --------------------------------------------------- */
+/* ---------- layout -------------------------------------------------------- */
+.floor-body { display: grid; grid-template-columns: minmax(0, 1fr) 282px; gap: 14px; align-items: start; }
+
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 10px; }
+
+.tile {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); overflow: hidden;
+}
+.tile-ppe { border-color: var(--crit); box-shadow: 0 0 0 1px var(--crit); }
+.tile-fire { border-color: var(--crit); box-shadow: 0 0 0 1px var(--crit); }
+.tile-nearmiss { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+
+.tile-feed {
+  position: relative; aspect-ratio: 16 / 9;
+  /* A flat grey stands in for video; the faint diagonal keeps an empty wall
+     from reading as a broken page. */
+  background:
+    repeating-linear-gradient(135deg, transparent 0 11px, rgb(128 128 128 / 0.045) 11px 22px),
+    var(--surface-3);
+  display: grid; place-items: center;
+}
+.tf-icon { width: 22px; height: 22px; color: var(--ink-3); opacity: 0.5; }
+
+.tf-live {
+  position: absolute; top: 7px; left: 7px; display: flex; align-items: center; gap: 5px;
+  font-family: var(--font-data); font-size: 9px; font-weight: 600; letter-spacing: 0.08em;
+  color: #fff; background: rgb(0 0 0 / 0.55); padding: 2px 6px; border-radius: 2px;
+}
+
+.tf-boxes { position: absolute; inset: 0; }
+.bx {
+  position: absolute; width: 15%; height: 36%;
+  border: 1.5px solid var(--ok); border-radius: 1px;
+  transition: top 0.9s linear;
+}
+.bx.bad { border-color: var(--crit); border-width: 2px; background: rgb(174 56 42 / 0.12); }
+
+.tf-flag {
+  position: absolute; bottom: 7px; left: 7px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 3px 7px; border-radius: 2px; color: #fff;
+}
+.tf-flag.ppe, .tf-flag.fire { background: var(--crit); }
+.tf-flag.nearmiss { background: var(--warn); }
+
+.tile-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 10px;
+}
+.tl-name { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-name b { font-family: var(--font-data); font-size: 11px; color: var(--ink-3); margin-right: 5px; }
+.tl-count { font-size: 13px; font-weight: 500; }
+.tl-count .muted { color: var(--ink-3); font-size: 11.5px; }
+
+/* ---------- side panel ---------------------------------------------------- */
+.floor-side {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);
+  display: flex; flex-direction: column;
+}
+.fs-head {
+  padding: 11px 14px; border-bottom: 1px solid var(--line-soft);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--ink-2);
+}
+.fs-summary { display: grid; gap: 6px; padding: 11px 14px; border-bottom: 1px solid var(--line-soft); font-size: 12px; color: var(--ink-2); }
+.fs-summary strong { color: var(--ink); font-family: var(--font-data); font-weight: 600; }
+.fs-list { display: flex; flex-direction: column; }
+.fs-ev {
+  display: grid; grid-template-columns: 3px 1fr auto; gap: 10px; align-items: center;
+  padding: 9px 14px; border-bottom: 1px solid var(--line-soft);
+}
+.fe-head { font-size: 12.5px; font-weight: 500; }
+.fe-sub { font-size: 10.5px; color: var(--ink-3); }
+.fs-note {
+  padding: 11px 14px; font-size: 11px; color: var(--ink-3); line-height: 1.5;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (max-width: 1180px) {
+  .floor-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .livedot { animation: none; }
+  .bx { transition: none; }
+}
+
+/* The wall takes the inspector's column: a camera grid needs the width more
+   than a budget panel does, and nothing here is configurable anyway. */
+.stage-norail { grid-column: 2 / -1; }

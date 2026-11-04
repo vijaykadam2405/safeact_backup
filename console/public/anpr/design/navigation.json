@@ -1,0 +1,38 @@
+[
+  {
+    "label": "Dashboard",
+    "src": "/anpr/assets/16e8c795-be89-44ea-8c8c-ad5e92049f4c.svg"
+  },
+  {
+    "label": "Live Feed",
+    "src": "/anpr/assets/988d1eab-e654-4033-a809-2faab9bc1d15.svg"
+  },
+  {
+    "label": "Vehicles",
+    "src": "/anpr/assets/2e3dae27-af49-44ad-ab9a-458611aaa730.svg"
+  },
+  {
+    "label": "Drivers",
+    "src": "/anpr/assets/fc5b5e0c-0734-48f9-916b-afcf4bcadd18.svg"
+  },
+  {
+    "label": "Security",
+    "src": "/anpr/assets/bca9b384-4077-4499-bf1b-fbcb6ebde205.svg"
+  },
+  {
+    "label": "Reports",
+    "src": "/anpr/assets/dfd841d4-b1ab-4a4b-a642-14a25ab3b07c.svg"
+  },
+  {
+    "label": "Audit Logs",
+    "src": "/anpr/assets/71c0ed96-9db6-4677-804c-ea25df90ea5e.svg"
+  },
+  {
+    "label": "Users",
+    "src": "/anpr/assets/b3313711-4c5a-42bf-9584-0b0e516be6fd.svg"
+  },
+  {
+    "label": "Settings",
+    "src": "/anpr/assets/3701b6cd-bf1c-49c7-88b5-902d3936b5cc.svg"
+  }
+]

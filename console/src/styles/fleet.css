@@ -1,0 +1,264 @@
+/* ============================================================================
+   Fleet, map and evidence surfaces.
+   ISA-101 / IEC 63303 house style: neutral ground, colour reserved for plant
+   state. The map is the one place that earns a little atmosphere.
+   ========================================================================= */
+
+/* ---------- fleet summary strip ------------------------------------------ */
+.fleet-strip {
+  display: flex; flex-wrap: wrap; gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
+}
+.fs-item {
+  flex: 1 1 128px; background: var(--surface); padding: 12px 15px;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.fs-n { font-family: var(--font-data); font-size: 25px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
+.fs-n.crit { color: var(--crit); }
+.fs-n.warn { color: var(--warn); }
+.fs-l { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+
+.fleet-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr); gap: 14px; align-items: start; }
+.fleet-main, .fleet-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* ---------- map ----------------------------------------------------------- */
+.map-wrap { position: relative; padding: 10px; }
+.map { width: 100%; height: auto; display: block; max-height: 620px; }
+
+.map-land path {
+  fill: var(--surface-2);
+  stroke: var(--line);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pin { cursor: pointer; }
+.pin:focus-visible { outline: none; }
+.pin:focus-visible .pin-halo { stroke: var(--accent-hi); stroke-width: 2.5; }
+
+.pin-halo { fill: none; stroke: transparent; stroke-width: 2; transition: stroke 0.15s; }
+.pin-core { stroke: var(--surface); stroke-width: 2; transition: r 0.15s; }
+.pin-count {
+  font-family: var(--font-data); font-size: 10px; font-weight: 600;
+  fill: #fff; pointer-events: none;
+}
+.pin-label {
+  font-family: var(--font-display); font-size: 11.5px; font-weight: 600;
+  fill: var(--ink-2); pointer-events: none;
+}
+
+.pin-ok .pin-core { fill: var(--ok); }
+.pin-critical .pin-core { fill: var(--crit); }
+.pin-degraded .pin-core { fill: var(--warn); }
+.pin-offline .pin-core { fill: var(--ink-3); opacity: 0.55; }
+.pin-offline .pin-count { fill: var(--surface); }
+
+.pin.is-hover .pin-halo { stroke: var(--accent); }
+.pin.is-hover .pin-label { fill: var(--ink); }
+
+/* A critical alarm breathes rather than radiating. A ring flying outward
+   reads as a transmitter and draws the eye off the map; a slow swell on the
+   pin itself is visible in peripheral vision without pulling focus. */
+.pin-critical .pin-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: alarm-pulse 2s ease-in-out infinite;
+}
+@keyframes alarm-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.22); }
+}
+@media (prefers-reduced-motion: reduce) { .pin-critical .pin-core { animation: none; } }
+
+.map-card {
+  position: absolute; left: 16px; bottom: 16px; width: 234px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 11px 13px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.09);
+}
+.mc-name { font-family: var(--font-display); font-weight: 600; font-size: 14px; }
+.mc-loc { font-size: 11px; color: var(--ink-3); margin-bottom: 7px; }
+.mc-go { margin-top: 8px; font-size: 11.5px; font-weight: 600; color: var(--accent); }
+
+/* The key sits bottom-right, over the Bay of Bengal rather than over
+   Gujarat, and collapses to a chip. It is reference material: it earns its
+   space only while someone is reading it. */
+.map-key {
+  position: absolute; right: 14px; bottom: 14px; width: auto;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); box-shadow: 0 6px 18px rgb(0 0 0 / 0.09);
+  overflow: hidden;
+}
+.map-key.open { width: 218px; }
+
+.mk-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 9px;
+  width: 100%; border: 0; background: none; cursor: pointer;
+  padding: 7px 11px; font-size: 11px; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3);
+}
+.mk-toggle:hover { color: var(--accent); }
+.mk-toggle svg { width: 11px; height: 11px; transition: transform 0.18s; flex: none; }
+.map-key.open .mk-toggle svg { transform: rotate(180deg); }
+.map-key.open .mk-toggle { border-bottom: 1px solid var(--line-soft); }
+
+.mk-body { padding: 9px 12px 11px; font-size: 11.5px; color: var(--ink-2); }
+
+/* ---------- plant list ---------------------------------------------------- */
+.plantlist { display: flex; flex-direction: column; }
+.plantrow {
+  display: grid; grid-template-columns: 3px 1fr auto; gap: 11px; align-items: center;
+  padding: 9px 15px; border-bottom: 1px solid var(--line-soft);
+  text-decoration: none; color: inherit; transition: background 0.12s;
+}
+.plantrow:last-child { border-bottom: 0; }
+.plantrow:hover { background: var(--surface-2); }
+.prs { width: 3px; height: 26px; border-radius: 2px; }
+.prs.online { background: var(--ok); }
+.prs.degraded { background: var(--warn); }
+.prs.offline { background: var(--ink-3); opacity: 0.5; }
+.pr-name { font-weight: 500; font-size: 13px; display: block; }
+.pr-sub { font-size: 11px; color: var(--ink-3); font-family: var(--font-data); }
+.pr-right { display: flex; align-items: center; gap: 8px; }
+.pr-crit {
+  background: var(--crit-wash); color: var(--crit); font-weight: 600;
+  padding: 1px 7px; border-radius: 9px; font-size: 11px;
+}
+
+/* ---------- category bars ------------------------------------------------- */
+.catbars { display: flex; flex-direction: column; padding: 4px 0; }
+.catbar {
+  display: grid; grid-template-columns: 1fr 86px 26px; gap: 10px; align-items: center;
+  padding: 6px 15px; text-decoration: none; color: inherit; transition: background 0.12s;
+}
+.catbar:hover { background: var(--surface-2); }
+.cb-name { font-size: 12px; }
+.cb-track { height: 5px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
+.cb-track i { display: block; height: 100%; border-radius: 3px; }
+.cb-track i.critical { background: var(--crit); }
+.cb-track i.warning { background: var(--warn); }
+.cb-track i.info { background: var(--accent); }
+.cb-n { font-size: 11.5px; color: var(--ink-3); text-align: right; }
+
+/* ---------- enhanced category analysis ------------------------------------ */
+.cat-analysis { display: flex; flex-direction: column; gap: 10px; }
+.cat-summary-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 7px 11px; background: var(--surface-2); border-radius: var(--r); font-size: 11px; }
+.cat-summary-stat { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.cat-filter-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line-soft); padding-bottom: 6px; }
+.cat-filter-tab { font: inherit; font-size: 11px; padding: 3px 8px; border-radius: 6px; background: transparent; border: 1px solid transparent; color: var(--ink-2); cursor: pointer; transition: all 0.12s; }
+.cat-filter-tab:hover { background: var(--surface-2); color: var(--ink); }
+.cat-filter-tab.active { background: var(--accent-wash); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.cat-items-list { display: flex; flex-direction: column; gap: 6px; max-height: 380px; overflow-y: auto; padding-right: 4px; }
+.cat-item-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 6px; transition: border-color 0.12s, background 0.12s; }
+.cat-item-row:hover { border-color: var(--line); background: var(--surface-2); }
+.cat-color-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.cat-details { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cat-header-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cat-title { font-size: 12px; font-weight: 600; color: var(--ink); }
+.cat-desc { font-size: 10.5px; color: var(--ink-3); line-height: 1.3; }
+.cat-track-wrap { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 2px; }
+.cat-track-bar { flex: 1; height: 4px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+.cat-track-fill { height: 100%; border-radius: 2px; transition: width 0.3s ease-out; }
+.cat-right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.cat-count-val { font-family: var(--font-data); font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.cat-count-pct { font-size: 10px; color: var(--ink-3); }
+.cat-badge { font-size: 9.5px; font-weight: 600; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.cat-badge.critical { background: var(--crit-wash); color: var(--crit); }
+.cat-badge.warning { background: var(--warn-wash); color: var(--warn); }
+.cat-badge.info { background: var(--accent-wash); color: var(--accent); }
+
+/* ---------- plant info card ----------------------------------------------- */
+.plant-info-panel { display: flex; flex-direction: column; gap: 12px; }
+.info-block { display: flex; flex-direction: column; gap: 7px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
+.info-block:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.info-subhead { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; }
+.info-kv-list { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.info-actions { display: flex; flex-direction: column; gap: 7px; padding-top: 4px; }
+
+/* ---------- filter bar ---------------------------------------------------- */
+.filterbar {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);
+  padding: 12px 15px; display: flex; flex-direction: column; gap: 11px;
+}
+.fb-lab { font-size: 9.5px; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+.fb-group { display: flex; flex-direction: column; gap: 7px; }
+.fb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fchip {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 13px;
+  padding: 4px 10px; font-size: 12px; cursor: pointer; display: inline-flex; gap: 6px;
+  align-items: center; transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.fchip .num { color: var(--ink-3); font-size: 10.5px; }
+.fchip:hover { border-color: var(--accent); }
+.fchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fchip.on .num { color: rgb(255 255 255 / 0.75); }
+/* A hairline of severity so the category list reads before it is read. */
+.fchip.sev-critical { border-left: 3px solid var(--crit); }
+.fchip.sev-warning { border-left: 3px solid var(--warn); }
+.fchip.sev-info { border-left: 3px solid var(--accent); }
+
+.fb-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.fb-sel { display: flex; flex-direction: column; gap: 4px; }
+.fb-sel select {
+  font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--line);
+  border-radius: var(--r); background: var(--surface); color: var(--ink); min-width: 150px;
+}
+
+/* ---------- evidence ------------------------------------------------------ */
+.ev-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(290px, 0.85fr); gap: 14px; align-items: start; }
+
+.cliplist { display: flex; flex-direction: column; max-height: 620px; overflow-y: auto; }
+.cliprow {
+  display: grid; grid-template-columns: 3px auto 1fr auto; gap: 11px; align-items: center;
+  padding: 9px 15px; border: 0; border-bottom: 1px solid var(--line-soft);
+  background: none; text-align: left; cursor: pointer; font: inherit; color: inherit;
+  transition: background 0.12s;
+}
+.cliprow:last-child { border-bottom: 0; }
+.cliprow:hover { background: var(--surface-2); }
+.cliprow.on { background: var(--accent-wash); }
+
+.cr-thumb {
+  width: 54px; height: 34px; border-radius: 2px; background: var(--surface-3);
+  display: grid; place-items: center; position: relative; flex: none; color: var(--ink-3);
+}
+.cr-thumb svg { width: 16px; height: 16px; }
+.cr-dur {
+  position: absolute; right: 2px; bottom: 1px; font-size: 9px;
+  background: rgb(0 0 0 / 0.55); color: #fff; padding: 0 3px; border-radius: 2px;
+}
+.cr-head { font-size: 12.5px; font-weight: 500; display: block; }
+.cr-sub { font-size: 10.5px; color: var(--ink-3); }
+
+.empty { padding: 28px 16px; text-align: center; color: var(--ink-3); font-size: 12.5px; }
+
+.player { padding: 13px 15px; border-bottom: 1px solid var(--line-soft); }
+.player-stage {
+  aspect-ratio: 16 / 9; background: var(--surface-3); border-radius: var(--r);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; color: var(--ink-3); text-align: center; padding: 14px;
+}
+.ps-icon { width: 26px; height: 26px; opacity: 0.6; }
+.ps-text { font-size: 12px; }
+.ps-sub { font-size: 10.5px; }
+.player-bar { display: flex; align-items: center; gap: 9px; margin-top: 9px; font-size: 11px; color: var(--ink-3); }
+.pb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.pb-track { flex: 1; height: 3px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+.pb-track i { display: block; height: 100%; background: var(--accent); }
+
+/* ---------- breadcrumb ---------------------------------------------------- */
+.crumbs { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-3); }
+.crumbs a { color: var(--ink-3); text-decoration: none; }
+.crumbs a:hover { color: var(--accent); }
+.crumbs .sep { opacity: 0.5; }
+.crumbs b { color: var(--ink-2); font-weight: 500; }
+
+@media (max-width: 1180px) {
+  .fleet-grid, .ev-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Fleet-level pages have no rail and no inspector: there is no single
+   appliance to budget against and no module to configure, so the stage takes
+   the whole width instead of leaving two empty columns. */
+.stage-wide { grid-column: 1 / -1; grid-row: 2; }

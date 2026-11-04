@@ -1,0 +1,37 @@
+.scope-banner { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 14px; margin-bottom:22px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink-2); }
+.scope-banner span,.eyebrow { color:var(--ink-3); font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+.session-page { min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at top,var(--accent-wash),transparent 65%); }
+.session-card { width:min(100%,520px); padding:36px; background:var(--surface); border:1px solid var(--line); border-radius:16px; box-shadow:0 18px 60px #0001; }
+.session-card h1 { margin:12px 0; font-size:28px; }.session-card p { color:var(--ink-2); }
+.session-card label,.access-form>label { display:grid; gap:8px; font-weight:600; margin:20px 0; }
+.session-card select,.access-form select,.access-form input:not([type=checkbox]),.session-tools select { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:10px; max-width:100%; }
+.session-card .btn { margin:12px 0; width:100%; }.session-card .note { margin-top:18px; }
+.session-card>label { margin:20px 0 8px; }
+.session-card input { width:100%; min-width:0; font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:11px 12px; }
+.session-card input[aria-invalid=true] { border-color:var(--crit); }
+.session-password { position:relative; }.session-password input { padding-right:70px; }.session-password button { position:absolute; right:8px; top:50%; transform:translateY(-50%); padding:6px 9px; background:transparent; border:0; color:var(--accent); cursor:pointer; }
+.session-card .session-error { color:var(--crit); }
+.access-message { padding:32px; max-width:780px; }.access-message .btn { display:inline-flex; margin-top:12px; text-decoration:none; }
+.session-tools { display:flex; align-items:center; gap:10px; padding:10px 14px; flex-wrap:wrap; }.session-tools .account-name { display:grid; font-size:12px; }.session-tools small { color:var(--ink-3); font-size:10px; }
+.overview-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+.overview-stats article,
+.overview-stats .overview-card { display:grid; gap:3px; padding:10px 14px; background:var(--surface); border:1px solid var(--line); border-radius:8px; transition:border-color 0.15s, box-shadow 0.15s; }
+.overview-stats article:hover,
+.overview-stats .overview-card:hover { border-color:var(--accent); }
+.overview-stats strong { font-size:22px; font-weight:700; font-family:var(--font-data); line-height:1.1; color:var(--ink); }
+.overview-stats span { color:var(--ink-3); font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:600; }
+.overview-stats .sub { font-size:11px; color:var(--ink-3); font-family:var(--font-body); text-transform:none; letter-spacing:normal; font-weight:400; margin-top:2px; }
+.overview-stats article.tone-crit strong,
+.overview-stats .overview-card.tone-crit strong { color:var(--crit); }
+.overview-stats article.tone-warn strong,
+.overview-stats .overview-card.tone-warn strong { color:var(--warn); }
+.overview-stats article.tone-ok strong,
+.overview-stats .overview-card.tone-ok strong { color:var(--ok); }
+.workspace-links { display:flex; flex-wrap:wrap; gap:12px; }.workspace-links a { text-decoration:none; }
+.workspace-links .btn,.session-tools .btn,.access-form>.btn { width:auto; }
+.session-tools label { display:flex; align-items:center; gap:8px; font-size:11px; }
+.access-form { max-width:650px; }.access-form fieldset { border:1px solid var(--line); border-radius:8px; padding:16px; }.check-label { display:flex; align-items:center; gap:10px; padding:8px 0; }.check-label input { accent-color:var(--accent); }
+.shared-plants { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px; }.shared-plants a { padding:12px 16px; border:1px solid var(--line); border-radius:8px; text-decoration:none; background:var(--surface); }
+@media(max-width:1200px){.bar{flex-wrap:wrap}.session-tools{margin-left:auto}}
+@media(max-width:700px){.overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.session-card{padding:24px}.session-tools{width:100%;margin:0}.scope-banner{font-size:12px}.access-form{width:100%}}
+@media(max-width:760px){.stage-norail{grid-column:1/-1;grid-row:auto}}

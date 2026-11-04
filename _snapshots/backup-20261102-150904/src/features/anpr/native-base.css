@@ -1,0 +1,27 @@
+.anpr-module { color:var(--ink); font-family:var(--font-body); min-width:0; }
+.anpr-module *, .anpr-module *::before, .anpr-module *::after { border-style:solid; border-width:0; --tw-ring-offset-shadow:0 0 #0000; --tw-ring-shadow:0 0 #0000; --tw-shadow:0 0 #0000; --tw-ring-offset-width:0px; --tw-ring-offset-color:var(--surface); --tw-ring-color:var(--accent); }
+.anpr-module .anpr-module-heading { margin-top:16px; }
+.anpr-tabs { display:flex; flex-wrap:wrap; gap:0; border-bottom:1px solid var(--line); margin-bottom:24px; }
+.anpr-tab { padding:10px 14px; color:var(--ink-2); text-decoration:none; border-bottom:2px solid transparent; font-size:12px; font-weight:500; }
+.anpr-tab:hover { color:var(--accent); background:var(--surface-2); }.anpr-tab.active { color:var(--accent); border-bottom-color:var(--accent); background:var(--accent-wash); }
+.anpr-module .bg-white { background:var(--surface); }.anpr-module [class~="shadow-2xl"] { box-shadow:0 18px 70px #0005; }
+.anpr-module :is(.bg-slate-900,.bg-slate-800) { background:var(--surface-3); color:var(--ink); }.anpr-module :is(.bg-slate-900,.bg-slate-800) .text-white { color:var(--ink); }
+.anpr-module :is(button,input,select,textarea) { font-family:var(--font-body); font-size:inherit; }
+.anpr-module button { cursor:pointer; }.anpr-module button:disabled { cursor:not-allowed; opacity:.5; }
+.anpr-module button { background-color:transparent; }.anpr-module * { --tw-translate-x:0; --tw-translate-y:0; --tw-rotate:0; --tw-skew-x:0; --tw-skew-y:0; --tw-scale-x:1; --tw-scale-y:1; }
+.anpr-module input::placeholder,.anpr-module textarea::placeholder { color:var(--ink-3); }
+.anpr-module :is(input,select,textarea) { color:var(--ink); background-color:var(--surface); }
+.anpr-module :is(h2,h3,h4) { font-family:var(--font-display); }.anpr-module p { margin:0; }
+.anpr-module>.p-6 { padding:0; }.anpr-module .panel { margin-bottom:24px; }.anpr-description { padding:16px; }.anpr-module .workspace-links { padding:0 16px 16px; }
+.anpr-module table { min-width:620px; }.anpr-module .overflow-hidden:has(>table) { overflow-x:auto; }
+.anpr-module .gt-camera-bg { background:#101719; color:#e8eeee; }.anpr-module .gt-plate-vehicle { background:linear-gradient(180deg,#33434a,#152126); }.anpr-module .gt-yard-status { background:var(--accent); }
+.anpr-module .gt-gate-badge { background:var(--surface-3); color:var(--ink); }.anpr-module .gt-camera-h300 { height:300px; }.anpr-module .gt-camera-h240 { height:240px; }
+.anpr-module .gt-fetch-bar { animation:anpr-progress 2s ease-out forwards; }.anpr-module .gt-upload-bar { animation:anpr-progress 1.4s ease-out forwards; }
+.anpr-module .camera-scan::after { content:''; position:absolute; left:0; right:0; height:2px; background:var(--accent); animation:anpr-scan 2.5s linear infinite; }
+.anpr-module .recharts-text { fill:var(--ink-2); font-family:var(--font-data); }.anpr-module .recharts-default-tooltip { background:var(--surface)!important; border-color:var(--line)!important; color:var(--ink)!important; }
+.anpr-module .fixed { z-index:100; }.anpr-module .fixed>div { max-height:90vh; overflow-y:auto; }
+@keyframes anpr-progress { from{width:0} to{width:100%} }@keyframes anpr-scan { from{top:0} to{top:100%} }
+@media(min-width:761px) and (max-width:1450px){.anpr-module .grid-cols-12>[class*="col-span-"]{grid-column:span 12}.anpr-module .grid-cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}.anpr-module [class~="grid-cols-[1fr_280px]"]{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.anpr-tabs{flex-wrap:nowrap;overflow-x:auto}.anpr-tab{white-space:nowrap}.anpr-module [class*="grid-cols-"]{grid-template-columns:repeat(2,minmax(0,1fr))}.anpr-module .grid-cols-12>[class*="col-span-"]{grid-column:1/-1}.anpr-module .grid-cols-3{grid-template-columns:1fr}.anpr-module .fixed{padding:12px}.anpr-module .flex.items-center.justify-between{flex-wrap:wrap;gap:12px}.anpr-module .w-\[380px\]{width:100%}}
+@media(max-width:480px){.anpr-module [class*="grid-cols-"]{grid-template-columns:minmax(0,1fr)}.anpr-module [class*="col-span-"]{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.anpr-module *,.anpr-module *::after{animation:none!important}}
