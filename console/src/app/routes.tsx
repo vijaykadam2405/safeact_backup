@@ -21,6 +21,7 @@ import { ModuleView } from '@/features/modules/ModuleView'
 import { SharedAccess } from '@/features/administration/SharedAccess'
 
 const AccessAnpr = lazy(() => import('@/features/anpr/AccessAnpr').then(module => ({ default: module.AccessAnpr })))
+const PpeWorkspace = lazy(() => import('@/features/ppe/PpeWorkspace').then(module => ({ default: module.PpeWorkspace })))
 
 function ScopedApplication() {
   const siteId = useMatch('/site/:siteId/*')?.params.siteId
@@ -63,6 +64,7 @@ export function AppRoutes() {
     <Route path="/site/:siteId/registry" element={<PlantShell tail="Model registry" wide><RequireAccess permission="registry.view"><ModelRegistry /></RequireAccess></PlantShell>} />
     <Route path="/site/:siteId/access" element={<PlantShell tail="Shared access" wide><RequireAccess permission="access.manage"><SharedAccess /></RequireAccess></PlantShell>} />
     <Route path="/site/:siteId/module/access/*" element={<PlantShell tail="Access & ANPR" wide><AnprRoute /></PlantShell>} />
+    <Route path="/site/:siteId/module/ppe/*" element={<PlantShell tail="PPE & Personnel" wide><RequireAccess permission="operations.manage"><Suspense fallback={<p role="status">Loading PPE &amp; Personnel…</p>}><PpeWorkspace /></Suspense></RequireAccess></PlantShell>} />
     <Route path="/site/:siteId/module/:moduleId" element={<PlantShell tail="Module"><RequireAccess permission="operations.manage"><ModuleView /></RequireAccess></PlantShell>} />
     <Route path="/evidence" element={<LegacyRoute page="evidence" />} /><Route path="/review" element={<LegacyRoute page="review" />} /><Route path="/registry" element={<LegacyRoute page="registry" />} />
     <Route path="*" element={<FleetShell><h1>Page not found</h1><Link to="/">Return home</Link></FleetShell>} />

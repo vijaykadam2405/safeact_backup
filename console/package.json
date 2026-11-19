@@ -12,7 +12,9 @@
     "test:anpr": "node scripts/verify-anpr-integration.mjs",
     "test:domain": "node scripts/verify-domain.mjs",
     "capture": "node scripts/capture-pages.mjs",
-    "prototype": "node scripts/build-prototype.mjs"
+    "prototype": "node scripts/build-prototype.mjs",
+    "test:ppe": "node scripts/verify-ppe.mjs",
+    "test:ppe:browser": "node scripts/verify-ppe-browser.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.34.0",
