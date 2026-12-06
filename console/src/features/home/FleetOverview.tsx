@@ -1,13 +1,27 @@
 import { Link } from 'react-router-dom'
 import { PlantMap } from '@/components/PlantMap'
 import { Panel, Tag } from '@/components/primitives'
-import { EVENT_CATEGORIES, EVIDENCE, PLANTS } from '@/registry/fleet'
+import { EVENT_CATEGORIES, EVIDENCE } from '@/registry/fleet'
 import { useSession } from '@/auth/SessionProvider'
+import { useFleetCameraCounts, useModelDefinitions, usePlants } from '@/hooks/data'
+import { APPLIANCES, RESOLVED_MODULES } from '@/registry'
+import { ArrowRight, Workflow } from 'lucide-react'
+import '@/features/administration/access.css'
 
 const STATUS_TAG: Record<string, string> = {
   online: 'available',
   degraded: 'degraded',
   offline: 'unbuilt',
+}
+
+function FleetMapLinks() {
+  const { data } = useModelDefinitions()
+  return <nav className="system-map-links" aria-label="Fleet map branches">
+    <Link to="/system-map?inspect=module%3Appe">Detection categories <strong>{RESOLVED_MODULES.length}</strong></Link>
+    <Link to="/system-map?inspect=fleet%3Amodels">Model catalogue {data && <strong>{data.length}</strong>}</Link>
+    <Link to="/system-map?inspect=fleet%3Areports">Evidence categories <strong>{EVENT_CATEGORIES.length}</strong></Link>
+    {APPLIANCES.map(appliance => <Link to={`/system-map?inspect=fleet-edge%3A${appliance.id}`} key={appliance.id}>{appliance.name}</Link>)}
+  </nav>
 }
 
 /**
@@ -19,9 +33,16 @@ const STATUS_TAG: Record<string, string> = {
  * safety officer on the plant floor, on the plant LAN.
  */
 export function FleetOverview() {
-  const { can, isAdmin, storageError } = useSession()
-  const plants = PLANTS.filter(plant => can(plant.id, 'analytics.view'))
-  const shared = PLANTS.filter(plant => !isAdmin(plant.id) && can(plant.id, 'plant.view'))
+  const directory = usePlants()
+  const { session, can, isAdmin, storageError } = useSession()
+  const authorised = directory.filter(plant => can(plant.id, 'analytics.view'))
+  const operatorIds = authorised.filter(plant => can(plant.id, 'operations.manage')).map(plant => plant.id)
+  const inventory = useFleetCameraCounts(operatorIds)
+  const plants = authorised.map(plant => operatorIds.includes(plant.id) && inventory.data?.[plant.id]
+    ? { ...plant, ...inventory.data[plant.id] } : plant)
+  const shared = directory.filter(plant => !isAdmin(plant.id) && can(plant.id, 'plant.view'))
+  const unshared = session?.role === 'User' ? directory.filter(plant => !isAdmin(plant.id) && !can(plant.id, 'plant.view')) : []
+  const canConfigure = directory.some(plant => can(plant.id, 'operations.manage'))
   const evidence = EVIDENCE.filter(event => plants.some(plant => plant.id === event.siteId))
   const totals = plants.reduce(
     (acc, p) => ({
@@ -48,8 +69,9 @@ export function FleetOverview() {
   return (
     <>
       {storageError && <p className="note warn" role="alert">{storageError}</p>}
-      {shared.length > 0 && <Panel title="Shared with me"><div className="shared-plants">{shared.map(plant => <Link key={plant.id} to={`/site/${plant.id}`}>{plant.city} · Shared insights</Link>)}</div></Panel>}
-      {!plants.length && <p className="note">No plant analytics have been shared with this account. Shared reports, when granted, remain available above. Ask the source plant’s admin to grant access.</p>}
+      {shared.length > 0 && <Panel title="Shared with me" hint="Read-only Plant Overview"><div className="shared-plants">{shared.map(plant => <Link key={plant.id} to={`/site/${plant.id}`}>{plant.city} · Plant overview (Read-only)</Link>)}</div></Panel>}
+      {unshared.length > 0 && <Panel title="Other plants" hint="Request read-only Plant Overview access"><div className="sa-other-plants">{unshared.map(plant => <Link className="sa-other-plant-card" key={plant.id} to={`/site/${plant.id}`}><div><strong>{plant.city}</strong><small>{plant.state}</small></div><span>Request <ArrowRight size={13} aria-hidden="true" /></span></Link>)}</div></Panel>}
+      {!plants.length && <p className="note">No other plant Overviews have been shared with this account yet. Select any plant above to request read-only Plant Overview access from its administrator.</p>}
       <div className="fleet-grid">
         <div className="fleet-main">
           <div className="fleet-strip" role="group" aria-label="Fleet analytics summary">
@@ -60,7 +82,11 @@ export function FleetOverview() {
             <div className="fs-item"><span className="fs-n num warn">{totals.alarms}</span><span className="fs-l">alarms, 24 h</span></div>
           </div>
 
-          <Panel title="Where the plants are" hint="click a plant to open it">
+          <Panel title="System map">
+            <Link className="system-map-launch" to="/system-map"><span aria-hidden="true"><Workflow size={19} /></span><span><b>Open system map</b><small>Follow the workflow from plants and cameras to models and evidence.</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
+            {canConfigure && <FleetMapLinks />}
+          </Panel>
+          <Panel title="Where the plants are" hint="Select a plant to open its dashboard">
             <PlantMap plants={plants} />
           </Panel>
         </div>

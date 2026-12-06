@@ -1,34 +1,23 @@
 import { useState } from 'react';
 import { useNavigate } from '@/features/anpr/navigation';
-import { Eye, EyeOff, Shield, Lock, UserCog, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Shield, Lock } from 'lucide-react';
 import { useAnprRole } from '../state/AnprProvider';
-import type { Role } from '../role';
 
 export default function Login() {
   const navigate = useNavigate();
-  const { role, setRole } = useAnprRole();
+  const { setRole } = useAnprRole();
   const [showPass, setShowPass] = useState(false);
-  const [operatorId, setOperatorId] = useState(role === 'admin' ? 'Admin' : 'SECURITY');
+  const [operatorId, setOperatorId] = useState('Admin');
   const [password, setPassword] = useState('••••••••••');
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<Role>(role);
-
-  function selectRole(r: Role) {
-    setSelectedRole(r);
-    setOperatorId(r === 'admin' ? 'Admin' : 'SECURITY');
-  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    setRole(selectedRole);
+    setRole('admin');
     setTimeout(() => {
-      if (selectedRole === 'admin') {
-        navigate('/dashboard');
-      } else {
-        navigate('/gate/entry/capture');
-      }
+      navigate('/dashboard');
     }, 600);
   }
 
@@ -55,41 +44,6 @@ export default function Login() {
           </div>
 
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            {/* Role selector */}
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 tracking-wider uppercase mb-2">
-                Select Operator Perspective
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => selectRole('admin')}
-                  className={`flex flex-col items-center gap-1.5 py-3 px-3 rounded-xl border-2 transition-all ${
-                    selectedRole === 'admin'
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  <UserCog size={22} />
-                  <span className="text-[12px] font-bold tracking-wide uppercase">Admin POV</span>
-                  <span className="text-[10px] text-slate-400 font-normal">Full console access</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectRole('security')}
-                  className={`flex flex-col items-center gap-1.5 py-3 px-3 rounded-xl border-2 transition-all ${
-                    selectedRole === 'security'
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  <ShieldCheck size={22} />
-                  <span className="text-[12px] font-bold tracking-wide uppercase">Security Guard</span>
-                  <span className="text-[10px] text-slate-400 font-normal">Gate & cameras only</span>
-                </button>
-              </div>
-            </div>
-
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 tracking-wider uppercase mb-1">
                 Operator ID
@@ -148,7 +102,7 @@ export default function Login() {
               ) : (
                 <Lock size={15} />
               )}
-              {loading ? 'Authorizing Operator...' : `SIGN IN AS ${selectedRole === 'admin' ? 'ADMINISTRATOR' : 'SECURITY GUARD'}`}
+              {loading ? 'Authorizing Admin...' : 'SIGN IN AS ADMINISTRATOR'}
             </button>
           </form>
         </div>

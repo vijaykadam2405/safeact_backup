@@ -20,7 +20,9 @@ export function validateDefinition(def: Partial<ModelDefinition>): string[] {
   const errors: string[] = []
   if (!def.name?.trim()) errors.push('Model name is required.')
   if (!def.kind) errors.push('Inference kind is required.')
-  if (!def.classes?.length) errors.push('Add at least one detection class.')
+  if (!def.classes?.length && def.status !== 'absent' && def.kind !== 'geometric-rule' && def.kind !== 'tracker-rule') {
+    errors.push('Add at least one detection class.')
+  }
   const ids = new Set<string>()
   for (const item of def.classes ?? []) {
     if (!item.id.trim() || !item.label.trim()) errors.push('Every class needs an id and a label.')

@@ -2,6 +2,13 @@ import type { ModelDefinition } from './model'
 
 export type CameraProtocol = 'rtsp' | 'onvif' | 'http-mjpeg' | 'webrtc' | 'usb' | 'file'
 export type CameraStatus = 'online' | 'degraded' | 'offline' | 'disabled'
+export type CameraLifecycleState =
+  | 'queued'
+  | 'testing'
+  | 'configuring'
+  | 'waiting_activation'
+  | 'active'
+  | 'failed'
 
 export interface CameraHealth {
   lastSeen: string
@@ -35,6 +42,18 @@ export interface Camera {
   tags: string[]
   status: CameraStatus
   health: CameraHealth
+  lifecycleState?: CameraLifecycleState
+  failureReason?: string
+  stateUpdatedAt?: string
+  profileId?: string
+  agentId?: string
+}
+
+export function deriveLifecycleState(camera: Pick<Camera, 'status' | 'lifecycleState'>): CameraLifecycleState {
+  if (camera.lifecycleState) return camera.lifecycleState
+  if (camera.status === 'online' || camera.status === 'degraded') return 'active'
+  if (camera.status === 'offline') return 'failed'
+  return 'queued'
 }
 
 export interface CameraAssignment {
@@ -43,7 +62,25 @@ export interface CameraAssignment {
   /** The module this was assigned under. Without it the assignment counts for every module that uses the model. */
   moduleId?: string
   enabledClasses: string[]
+  /** Class selection to restore when a paused model is turned back on. */
+  pausedClasses?: string[]
   thresholdOverrides: Record<string, number>
+}
+
+export function setAssignmentClass(assignment: CameraAssignment, classId: string, enabled: boolean): CameraAssignment {
+  const { pausedClasses: _paused, ...current } = assignment
+  const enabledClasses = current.enabledClasses.filter(id => id !== classId)
+  return { ...current, enabledClasses: enabled ? [...enabledClasses, classId] : enabledClasses }
+}
+
+export function setAssignmentDetections(assignment: CameraAssignment, definition: ModelDefinition, enabled: boolean): CameraAssignment {
+  if (!enabled) return { ...assignment, pausedClasses: [...assignment.enabledClasses], enabledClasses: [] }
+  if (assignment.enabledClasses.length) return assignment
+  const { pausedClasses, ...current } = assignment
+  const available = new Set(definition.classes.map(item => item.id))
+  const saved = pausedClasses?.filter(id => available.has(id))
+  const defaults = definition.classes.filter(item => item.enabled).map(item => item.id)
+  return { ...current, enabledClasses: saved ?? (defaults.length ? defaults : [...available]) }
 }
 
 export type Compatibility = { ok: boolean; reasons: string[] }

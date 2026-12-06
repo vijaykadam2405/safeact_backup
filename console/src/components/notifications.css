@@ -1,0 +1,5 @@
+.app-notices { position: fixed; inset: auto 1rem 1rem auto; z-index: 10000; display: grid; gap: .5rem; width: min(24rem, calc(100vw - 2rem)); max-height: 50dvh; overflow-y: auto; pointer-events: none; }
+.app-notice { pointer-events: auto; display: flex; justify-content: space-between; align-items: start; gap: .75rem; padding: .75rem 1rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-inline-start: 4px solid var(--ok); border-radius: var(--r); box-shadow: 0 3px 16px #0003; font-size: .875rem; overflow-wrap: anywhere; }
+.app-notice.warning { border-inline-start-color: var(--warn); }
+.app-notice.error { border-inline-start-color: var(--crit); }
+.app-notice button { color: inherit; font-size: 1.2rem; background: transparent; border: 0; cursor: pointer; min-width: 28px; min-height: 28px; }

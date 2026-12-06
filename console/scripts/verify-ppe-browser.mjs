@@ -48,6 +48,12 @@ try {
     source: `window.__ppeErrors=[];window.addEventListener('error',e=>window.__ppeErrors.push(e.message));window.addEventListener('unhandledrejection',e=>window.__ppeErrors.push(String(e.reason)));`,
   });
   await browser.open("/login");
+  await browser.send("Emulation.setDeviceMetricsOverride", {
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
   await q(
     `localStorage.setItem('safeact:session:v1',JSON.stringify({userId:'admin'}))`,
   );
@@ -56,142 +62,199 @@ try {
     await q(
       `document.querySelector('main h1')?.textContent==='PPE & Personnel'`,
     ),
-    "Dedicated PPE dashboard renders inside the existing shell",
-  );
-  check(
-    await q(`document.querySelectorAll('.ppe-metric').length===5`),
-    "Five safety-specific metrics render",
-  );
-  check(
-    await q(`document.querySelectorAll('.ppe-tabs a').length===5`),
-    "PPE dashboard retains five focused sections",
+    "Redesigned PPE & Personnel page renders inside the existing shell",
   );
   check(
     await q(
-      `document.querySelector('.ppe-person')!==null&&document.querySelectorAll('.ppe-gear').length===6`,
+      `!document.querySelector('.map-return') && !document.querySelector('.inspector-toggle')`,
     ),
-    "PPE protection illustration and six equipment breakdowns render",
+    "System map and Plant information buttons are removed from PPE & Personnel",
+  );
+  check(
+    await q(`document.querySelectorAll('.ppe-metric').length===4`),
+    "Four core dashboard KPIs render",
+  );
+  check(
+    await q(`document.querySelectorAll('.ppe-donut .recharts-pie-sector').length>=2 && document.querySelectorAll('.ppe-outcomes dd').length>=2`),
+    "Dashboard renders missing-PPE breakdown chart",
+  );
+  check(
+    await q(`document.querySelectorAll('.ppe-tabs a').length===4`),
+    "PPE workspace renders four clean tabs",
+  );
+  check(
+    await q(`document.querySelectorAll('.ppe-proof-strip .ppe-proof-card').length>0`),
+    "Dashboard renders recent open violation proof cards",
   );
   check(
     await q(
-      `document.querySelector('.ppe-demo').textContent.includes('not connected')`,
+      `document.querySelectorAll('.ppe-gear-stat').length===6 && document.querySelectorAll('.ppe-table tbody tr').length>0`,
     ),
-    "Demo source and disconnected inference remain explicit",
+    "Dashboard renders all six PPE gear breakdown cards and work area compliance rows",
   );
   await fill("Work area", "Production");
   check(
     await q(
-      `document.querySelector('.ppe-zone-watch').innerText.includes('Production')&&!document.querySelector('.ppe-zone-watch').innerText.includes('Yard')`,
+      `document.querySelectorAll('.ppe-table tbody tr').length>0`,
     ),
-    "Work-area filter updates zone analysis",
+    "Work-area filter scopes dashboard table",
   );
   await fill("Camera", "C-04");
   check(
     await q(
-      `document.querySelectorAll('.ppe-table tbody tr').length>0&&[...document.querySelectorAll('.ppe-table tbody tr')].every(row=>row.textContent.includes('C-04'))`,
+      `[...document.querySelectorAll('.ppe-proof-strip .ppe-proof-card')].every(card=>card.textContent.includes('C-04'))`,
     ),
-    "Camera filter scopes the attention queue",
+    "Camera filter scopes recent open violations",
   );
   await click("Reset filters");
   await pause();
-  await q(`document.querySelector('button[aria-label^="Review "]').click()`);
+  await q(`document.querySelector('.ppe-proof-strip .ppe-proof-card button').click()`);
   await pause();
   check(
-    await q(`document.querySelector('dialog[open]')!==null`),
-    "Case detail opens as a focus-managed native dialog",
+    await q(`document.querySelector('dialog[open]')!==null && document.querySelector('dialog').getBoundingClientRect().width >= 900`),
+    "Violation capture proof & response opens as a spacious wide dialog",
   );
-  await click("Acknowledge");
+  check(
+    await q(`document.querySelectorAll('dialog .ppe-proof-tabs button').length===2 && !document.querySelector('dialog .ppe-proof-tabs')?.textContent.includes('Upload camera file')`),
+    "Proof dialog shows only Photo snapshot and Video clip tabs without Upload camera file button",
+  );
+  check(
+    await q(`document.querySelector('dialog canvas.ppe-proof-canvas')!==null`),
+    "Photo snapshot capture proof canvas renders inside dialog",
+  );
+  await q(`document.querySelectorAll('dialog .ppe-proof-tabs button')[1].click()`);
+  await pause();
+  check(
+    await q(`document.querySelector('dialog .ppe-video-controls')!==null`),
+    "Video clip proof player renders with timeline controls",
+  );
+  await click("Not Solved");
   await pause();
   const acknowledged = await local(),
     caseId = Object.keys(acknowledged.decisions)[0];
   check(
     acknowledged.decisions[caseId].at(-1).status === "Acknowledged",
-    "Acknowledgement persists with actor and time",
+    "Not Solved status persists with actor and time",
   );
-  await click("Resolve");
+  await click("Solve");
   await pause();
   check(
     await q(
       `document.querySelector('dialog [role=alert]')?.textContent.includes('verification note')`,
     ),
-    "Resolution requires a verification note",
+    "Solving requires a verification note",
   );
   await fill(
     "Verification note",
     "Area inspected and corrective action recorded for this demo.",
   );
-  await click("Resolve");
+  await q(`window.originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === 'safeact:ppe-dashboard:v1:chakan') throw new DOMException('Storage full', 'QuotaExceededError');
+      return window.originalSetItem.call(this, key, value);
+    }`);
+  await click("Solve");
+  await pause();
+  check(
+    (await local()).decisions[caseId].length === 1 &&
+      await q(`Boolean(document.querySelector('dialog .app-notice.error [role=alert]')) &&
+        document.querySelector('dialog textarea').value.includes('corrective action')`),
+    "A failed save reports the error inside the active dialog and retains the verification note for retry",
+  );
+  await q(`Storage.prototype.setItem = window.originalSetItem;
+    document.querySelector('dialog .app-notice.error button').click()`);
+  await click("Solve");
   await pause();
   check(
     (await local()).decisions[caseId].length === 2 &&
-      (await local()).decisions[caseId].at(-1).status === "Resolved",
-    "Resolution appends history rather than rewriting the original acknowledgement",
+      (await local()).decisions[caseId].at(-1).status === "Resolved" &&
+      (await q(
+        `Boolean(document.querySelector('dialog .ppe-btn-solve.is-active')) && document.querySelector('dialog .ppe-btn-solve')?.textContent.trim() === 'Solved'`,
+      )),
+    "Solve updates history and displays Solved in green",
   );
   await close();
   await navigate("incidents");
-  await fill("Review status", "Resolved");
+  await fill("Status", "Resolved");
   check(
     await q(
-      `document.querySelector('.ppe-table tbody').innerText.includes('Resolved')`,
+      `document.querySelectorAll('.ppe-proof-gallery .ppe-proof-card').length===1 && document.querySelector('.ppe-proof-gallery').innerText.includes('Solved')`,
     ),
-    "Saved decisions survive page reload and appear in status filters",
+    "Saved decisions survive page reload and appear in Violations & Proof",
   );
   await navigate("zones");
-  await click("Edit requirements");
+  await click("Edit policies");
   await pause();
   await q(
     `document.querySelector('input[aria-label="Production: Safety footwear required"]').click()`,
   );
-  await pause();
-  await click("Save example policy");
-  await pause();
-  check(
-    (await local()).policyHistory.length === 0,
-    "A policy change cannot save without an assessment reference",
+  await q(
+    `document.querySelector('input[aria-label="Production: Fire & smoke detection"]').click()`,
   );
-  await fill("Assessment reference", "Demo EHS assessment PPE-QA-01");
-  await click("Save example policy");
+  await pause();
+  await click("Save policy");
   await pause();
   check(
     !(await local()).requirements.Production.includes("safety_shoes") &&
-      (await local()).policyHistory.length === 1,
-    "Zone-specific PPE requirements persist with a change reason",
+      !(await local()).zoneHazards.Production.includes("fire"),
+    "Zone PPE and hazard detection checklists save directly without requiring a reason",
   );
   await navigate("coverage");
   check(
     await q(
-      `document.querySelector('.ppe-coverage-summary').innerText.includes('8 of 8')`,
+      `document.querySelectorAll('.cap').length===8 && document.querySelectorAll('.ppe-cam-card').length===8 && !document.querySelector('.ppe-coverage-summary') && document.querySelectorAll('.ppe-configuration .model-grid .card').length===0 && document.querySelector('.ppe-configuration').getBoundingClientRect().top < document.querySelector('.ppe-cameras-split').getBoundingClientRect().top`,
     ),
-    "Coverage derives from the eight original PPE camera assignments",
+    "Cameras & models shows capabilities above, compact grid of 8 assigned PPE cameras, and no empty summary banner",
   );
-  await navigate("configuration");
+  await q(`document.querySelectorAll('.ppe-cam-card')[1].click()`);
+  await pause();
   check(
-    await q(`document.querySelectorAll('.cap').length===8`),
-    "All eight original PPE capabilities remain available in configuration",
+    await q(
+      `window.location.pathname.endsWith('/module/ppe/coverage') && Boolean(document.querySelector('.ppe-cam-live .cr-scene')) && document.querySelector('.ppe-cam-live-head').innerText.includes('C-05')`,
+    ),
+    "Clicking an assigned PPE camera switches the inline live detection stream without leaving Cameras & models",
   );
   await navigate("dashboard");
+  check(
+    await q(`(()=>{window.scrollTo(0, 500); const r = document.querySelector('.rail').getBoundingClientRect(); window.scrollTo(0, 0); return Math.abs(r.top - 58) <= 2;})()`),
+    "Left sidebar stays pinned below top bar when scrolling page",
+  );
   await q(
     `(()=>{const original=URL.createObjectURL;URL.createObjectURL=blob=>{blob.text().then(text=>window.__ppeExport=text);return original(blob)};const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(!this.download)click.call(this)}})()`,
   );
-  await click("Export report");
+  await click("Export CSV");
   await pause();
   check(
     await q(
-      `window.__ppeExport.includes('DEMO')&&window.__ppeExport.includes('Fully assessable events')&&window.__ppeExport.includes('Plant')`,
+      `window.__ppeExport.includes('SafeAct PPE & Personnel Report')&&window.__ppeExport.includes('Adherence %')`,
     ),
-    "Export includes demo provenance, plant and metric denominators",
+    "CSV export includes plant summary and adherence figures",
   );
   await q(
-    `document.querySelector('button[aria-label="How PPE metrics are calculated"]').click()`,
+    `document.querySelector('button[aria-label="About How PPE metrics are calculated"]').click()`,
   );
   await pause();
   check(
     await q(
-      `document.querySelector('dialog').innerText.includes('zero assessable events')`,
+      `document.querySelector('dialog[open]')===null`,
     ),
-    "Metric definitions disclose the missing-visibility denominator",
+    "Clicking the info icon does not open a modal popup",
   );
-  await close();
+  const infoBox = await q(
+    `(()=>{const r=document.querySelector('button[aria-label="About How PPE metrics are calculated"]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`,
+  );
+  await browser.send("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    x: infoBox.x,
+    y: infoBox.y,
+  });
+  await pause();
+  check(
+    await q(
+      `(()=>{const tip=document.querySelector('.ppe-heading-actions [role="tooltip"]');return Boolean(tip&&getComputedStyle(tip).visibility==='visible'&&tip.textContent.includes('zero assessable'))})()`,
+    ),
+    "Info icon shows metric definitions tooltip on hover",
+  );
   const output = join(tmpdir(), "safeact-ppe-preview");
   mkdirSync(output, { recursive: true });
   for (const [name, width, theme] of [

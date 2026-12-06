@@ -63,9 +63,10 @@ function CardHead({ icon, title, badge, note }: { icon: React.ReactNode; title: 
   );
 }
 
-function DocUploadTile({ slot, status, onUpload, onRemove }: {
+function DocUploadTile({ slot, status, fileName, onUpload, onRemove }: {
   slot: DocSlot;
   status: UploadStatus;
+  fileName?: string;
   onUpload: (k: string) => void;
   onRemove: (k: string) => void;
 }) {
@@ -95,9 +96,11 @@ function DocUploadTile({ slot, status, onUpload, onRemove }: {
           </div>
         )}
         {status === 'done' && (
-          <div className="mt-1.5 flex items-center justify-between">
-            <p className="text-[9px] text-green-700 font-semibold">Uploaded</p>
-            <button onClick={() => onRemove(slot.key)} className="text-[9px] text-slate-400 hover:text-red-500 transition">Remove</button>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <p className="text-[9px] text-green-700 font-semibold truncate" title={fileName || 'Uploaded'}>
+              {fileName || 'Uploaded'}
+            </p>
+            <button onClick={() => onRemove(slot.key)} className="text-[9px] text-slate-400 hover:text-red-500 transition flex-shrink-0">Remove</button>
           </div>
         )}
       </div>
@@ -105,14 +108,34 @@ function DocUploadTile({ slot, status, onUpload, onRemove }: {
   );
 }
 
+const SLOT_KEYWORDS: Record<string, RegExp> = {
+  rc: /\brc\b|registration/i,
+  insurance: /insur|policy/i,
+  puc: /\bpuc\b|pollution/i,
+  fitness: /fitness/i,
+  permit: /permit/i,
+  dl: /\bdl\b|driv.*lic|licen/i,
+  driverid: /driver.?id|id.?proof|emp/i,
+  invoice: /invoice|tax/i,
+  challan: /challan/i,
+  eway: /e.?way/i,
+  po_so: /\b(po|so|sto)\b|purchase|sales.?order/i,
+  wbslip: /\bwb\b|weigh/i,
+  gatepass: /gate.?pass/i,
+  coa: /\bcoa\b|material/i,
+  hazmat: /hazmat|msds/i,
+};
+
 export default function ExitDriver() {
-  const { pickFile, update } = useAnpr();
+  const { pickFile, pickFiles, update } = useAnpr();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useAnprField<typeof DRIVERS[0] | null>('exitDriver.selected', null);
   const [showDropdown, setShowDropdown] = useState(false);
   const [uploads, setUploads] = useAnprField<Record<string, UploadStatus>>('exitDriver.uploads', {});
+  const [fileNames, setFileNames] = useAnprField<Record<string, string>>('exitDriver.fileNames', {});
   const [notes, setNotes] = useAnprField('exitDriver.notes', '');
+  const [dragOver, setDragOver] = useState(false);
 
   const filtered = DRIVERS.filter(d =>
     d.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -121,7 +144,62 @@ export default function ExitDriver() {
   );
 
   async function simulateUpload(key: string) {
-    if (await pickFile()) setUploads(u => ({ ...u, [key]: 'done' }));
+    const file = await pickFile();
+    if (file) {
+      setUploads(u => ({ ...u, [key]: 'done' }));
+      setFileNames(n => ({ ...n, [key]: file.name }));
+    }
+  }
+
+  function applyFilesToSlots(files: File[]) {
+    if (files.length === 0) return;
+    const nextUploads: Record<string, UploadStatus> = { ...uploads };
+    const nextNames: Record<string, string> = { ...fileNames };
+    const assignedSlots = new Set<string>();
+
+    const unmatched: File[] = [];
+    for (const file of files) {
+      const match = DOC_SLOTS.find(slot => !assignedSlots.has(slot.key) && SLOT_KEYWORDS[slot.key]?.test(file.name));
+      if (match) {
+        assignedSlots.add(match.key);
+        nextUploads[match.key] = 'done';
+        nextNames[match.key] = file.name;
+      } else {
+        unmatched.push(file);
+      }
+    }
+
+    const emptyOrder = [
+      ...DOC_SLOTS.filter(s => s.required && nextUploads[s.key] !== 'done' && !assignedSlots.has(s.key)),
+      ...DOC_SLOTS.filter(s => !s.required && nextUploads[s.key] !== 'done' && !assignedSlots.has(s.key)),
+    ];
+    for (let i = 0; i < unmatched.length && i < emptyOrder.length; i++) {
+      const slot = emptyOrder[i];
+      nextUploads[slot.key] = 'done';
+      nextNames[slot.key] = unmatched[i].name;
+    }
+
+    setUploads(nextUploads);
+    setFileNames(nextNames);
+  }
+
+  async function handleBulkSelect() {
+    const files = await pickFiles();
+    applyFilesToSlots(files);
+  }
+
+  function handleClearAll() {
+    setUploads({});
+    setFileNames({});
+  }
+
+  function removeSingle(key: string) {
+    setUploads(u => ({ ...u, [key]: 'idle' }));
+    setFileNames(n => {
+      const copy = { ...n };
+      delete copy[key];
+      return copy;
+    });
   }
 
   const requiredDone = DOC_SLOTS.filter(slot => slot.required).every(slot => uploads[slot.key] === 'done');
@@ -278,11 +356,60 @@ export default function ExitDriver() {
                 )}
               </div>
 
+              {/* Bulk upload all documents at once */}
+              <div
+                onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={e => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  const dropped = [...e.dataTransfer.files].filter(
+                    file => file.size <= 20 * 1024 * 1024 && /\.(pdf|png|jpe?g|webp)$/i.test(file.name)
+                  );
+                  applyFilesToSlots(dropped);
+                }}
+                className={`mb-5 rounded-xl border-2 border-dashed p-3.5 transition ${
+                  dragOver ? 'border-orange-400 bg-orange-50' : 'border-slate-200 bg-slate-50/70'
+                }`}
+              >
+                <div className="flex items-center justify-between flex-wrap gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-semibold text-slate-800 flex items-center gap-1.5">
+                      <Upload size={13} className="text-orange-600" />
+                      Bulk Document Upload
+                    </p>
+                    <p className="text-[10.5px] text-slate-500 mt-0.5">
+                      Drop multiple PDF/image files here or select them together to populate document slots at once.
+                    </p>
+                  </div>
+                  <div className="flex items-center flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleBulkSelect}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-orange-600 text-[11px] font-semibold text-white hover:bg-orange-700 transition"
+                    >
+                      <Upload size={12} />
+                      Upload Multiple Files
+                    </button>
+                    {doneCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleClearAll}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50 text-[11px] font-semibold text-red-700 hover:bg-red-100 transition"
+                      >
+                        <X size={12} />
+                        Clear All
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               {/* Vehicle compliance */}
               <div className="mb-1">
                 <p className="text-[9px] font-bold text-slate-400 tracking-widest uppercase mb-2">Vehicle Compliance</p>
                 <div className="grid grid-cols-3 gap-2.5 mb-4">
-                  {DOC_SLOTS.slice(0, 5).map(slot => <DocUploadTile key={slot.key} slot={slot} status={uploads[slot.key] || 'idle'} onUpload={simulateUpload} onRemove={k => setUploads(u => ({ ...u, [k]: 'idle' }))} />)}
+                  {DOC_SLOTS.slice(0, 5).map(slot => <DocUploadTile key={slot.key} slot={slot} status={uploads[slot.key] || 'idle'} fileName={fileNames[slot.key]} onUpload={simulateUpload} onRemove={removeSingle} />)}
                 </div>
               </div>
 
@@ -290,7 +417,7 @@ export default function ExitDriver() {
               <div className="mb-1">
                 <p className="text-[9px] font-bold text-slate-400 tracking-widest uppercase mb-2">Driver Documents</p>
                 <div className="grid grid-cols-3 gap-2.5 mb-4">
-                  {DOC_SLOTS.slice(5, 7).map(slot => <DocUploadTile key={slot.key} slot={slot} status={uploads[slot.key] || 'idle'} onUpload={simulateUpload} onRemove={k => setUploads(u => ({ ...u, [k]: 'idle' }))} />)}
+                  {DOC_SLOTS.slice(5, 7).map(slot => <DocUploadTile key={slot.key} slot={slot} status={uploads[slot.key] || 'idle'} fileName={fileNames[slot.key]} onUpload={simulateUpload} onRemove={removeSingle} />)}
                 </div>
               </div>
 
@@ -298,7 +425,7 @@ export default function ExitDriver() {
               <div className="mb-1">
                 <p className="text-[9px] font-bold text-slate-400 tracking-widest uppercase mb-2">Commercial &amp; Dispatch Documents</p>
                 <div className="grid grid-cols-3 gap-2.5">
-                  {DOC_SLOTS.slice(7).map(slot => <DocUploadTile key={slot.key} slot={slot} status={uploads[slot.key] || 'idle'} onUpload={simulateUpload} onRemove={k => setUploads(u => ({ ...u, [k]: 'idle' }))} />)}
+                  {DOC_SLOTS.slice(7).map(slot => <DocUploadTile key={slot.key} slot={slot} status={uploads[slot.key] || 'idle'} fileName={fileNames[slot.key]} onUpload={simulateUpload} onRemove={removeSingle} />)}
                 </div>
               </div>
             </div>

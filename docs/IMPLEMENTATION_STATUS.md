@@ -1,5 +1,14 @@
 # Frontend implementation status
 
+## Module workspaces
+
+PPE & Personnel retains its safety overview, incident review, zone requirements,
+coverage and configuration. Industrial Vehicles, Surface & Weld Defects,
+Instrument Reading and Metrology each have a plant-scoped overview, evidence
+view, camera coverage and configuration. System Map and Command Deck link to
+these workspaces. Camera coverage uses Control Room assignments. Events are
+plant-scoped samples, and an empty view means no matching sample was supplied.
+
 ## ANPR native integration
 
 The supplied 22 page components and StepBar are integrated into SafeAct's layout,
@@ -8,8 +17,9 @@ and scaled design canvas are no longer used by the active route. Module pages
 load individually. Local collections, selected-file handling, review validation,
 inbound weight calculation and report export are connected. Old saved records
 remain accessible. See [ANPR_INTEGRATION.md](ANPR_INTEGRATION.md) for details and
-the remaining demo/service boundaries. The original source and design assets are
-preserved. Older "next increments" below describe the pre-integration baseline.
+the remaining demo/service boundaries. The standalone folder and local snapshots
+were removed after the integrated pages were verified. Active ANPR and Discovery
+assets are in `console/public`.
 
 ## Login form update
 
@@ -34,7 +44,7 @@ Plant configuration and records remain isolated when switching plants.
 
 The detailed architecture was written first in `FRONTEND_STRUCTURE.md`.
 Existing page components were moved into feature folders; their content was
-retained. `anpr code/` and all local ANPR/design/discovery assets are untouched.
+retained. The integrated ANPR/design and Discovery assets remain in the frontend.
 
 Implemented:
 

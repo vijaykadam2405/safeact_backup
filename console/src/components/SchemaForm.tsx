@@ -6,6 +6,7 @@ interface Props {
   values: Record<string, ParamValue>
   onChange: (key: string, value: ParamValue) => void
   readOnly?: boolean
+  excludeGroups?: string[]
 }
 
 function Field({ param, value, onChange, readOnly }: { param: ParamDef; value: ParamValue | undefined; onChange: (value: ParamValue) => void; readOnly?: boolean }) {
@@ -20,8 +21,9 @@ function Field({ param, value, onChange, readOnly }: { param: ParamDef; value: P
 }
 
 /** Renders any model's parameters from its definition; there is no per-model form. */
-export function SchemaForm({ definition, values, onChange, readOnly }: Props) {
-  const params = [...COMMON_PARAMS, ...definition.parameters]
+export function SchemaForm({ definition, values, onChange, readOnly, excludeGroups = [] }: Props) {
+  const excluded = new Set(excludeGroups)
+  const params = [...COMMON_PARAMS, ...definition.parameters].filter(param => !excluded.has(param.group))
   const groups = [...new Set(params.map(param => param.group))]
   return <div className="schema-form">{groups.map(group => <fieldset key={group}><legend>{group}</legend>{params.filter(param => param.group === group).map(param => <Field key={param.key} param={param} value={values[param.key]} readOnly={readOnly} onChange={value => onChange(param.key, value)} />)}</fieldset>)}</div>
 }

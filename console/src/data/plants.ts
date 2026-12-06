@@ -1,5 +1,6 @@
 import { CAMERAS, DEFAULT_ASSIGNMENT, EVENTS } from '@/registry/plant'
-import { EVIDENCE, PLANTS } from '@/registry/fleet'
+import { EVIDENCE } from '@/registry/fleet'
+import { listPlants } from './plantDirectory'
 import type { CameraDef, EventRecord } from '@/registry/types'
 
 export function plantFixtures(siteId: string): { cameras: CameraDef[]; assignment: Record<string, string[]>; events: EventRecord[] } {
@@ -9,4 +10,4 @@ export function plantFixtures(siteId: string): { cameras: CameraDef[]; assignmen
   return { cameras: [], assignment: {}, events: EVIDENCE.filter(item => item.siteId === siteId) }
 }
 
-export function getPlant(siteId: string) { return PLANTS.find(plant => plant.id === siteId) }
+export function getPlant(siteId: string) { return listPlants().find(plant => plant.id === siteId) }

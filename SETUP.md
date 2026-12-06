@@ -25,9 +25,8 @@ and starts Vite on local port 5000. Both scripts call `npm.cmd` directly to avoi
 PowerShell script execution-policy errors. If port 5000 is already occupied,
 startup reports an error instead of silently selecting a different port.
 
-The `anpr code` folder is the preserved source reference; run the integrated
-website using these root scripts. The older setup notes below are retained as
-project background; use this quick start for the current Windows application.
+Run the integrated website using these root scripts. The ANPR pages live in
+`console/src/features/anpr`. The older setup notes below describe the original console.
 
 > Frontend structure and access foundations have been updated. Read
 > [FRONTEND_STRUCTURE.md](docs/FRONTEND_STRUCTURE.md) and

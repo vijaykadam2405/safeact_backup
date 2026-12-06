@@ -36,6 +36,10 @@ export interface ModelDefinition {
   name: string
   version: string
   kind: InferenceKindId
+  arch?: string
+  note?: string
+  artefacts?: { weights?: string; onnx?: string; engine?: string; host?: string }
+  costOverride?: number
   moduleIds: string[]
   classes: ClassDef[]
   parameters: ParamDef[]

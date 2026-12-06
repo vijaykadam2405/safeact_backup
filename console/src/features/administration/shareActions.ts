@@ -1,8 +1,31 @@
 import { DEMO_ACCOUNTS, useSession } from '@/auth/SessionProvider'
+import { externalUserId, loadExternalUsers, normalizeUsername, upsertExternalUser } from '@/auth/externalUsers'
 import { services } from '@/services'
 import { scopesToPermissions, type ShareGroup, type ShareScope, type SharePolicy } from '@/domain/sharing'
 
-export const userName = (userId: string) => DEMO_ACCOUNTS.find(account => account.userId === userId)?.name ?? userId
+export const userName = (userId: string) =>
+  [...DEMO_ACCOUNTS, ...loadExternalUsers()].find(account => account.userId === userId)?.name
+  ?? (userId.startsWith('ext:') ? userId.slice(4) : userId)
+
+/** Resolves a demo account or registers an arbitrary external username for Plant Overview access. */
+export function resolveOrRegisterUsername(rawInput: string, siteId: string): { userId: string; displayName: string; signInHint: string } | null {
+  const clean = normalizeUsername(rawInput)
+  if (!clean || clean === 'admin') return null
+  if (clean === 'user' || clean === 'user:wada' || clean === 'wada user') {
+    if (siteId === 'wada') return null
+    return { userId: 'user:wada', displayName: 'Wada User', signInHint: 'user' }
+  }
+  const demo = DEMO_ACCOUNTS.find(
+    account =>
+      account.role === 'User' &&
+      account.homePlantId !== siteId &&
+      (account.userId.toLowerCase() === clean || account.name.toLowerCase() === clean),
+  )
+  if (demo) return { userId: demo.userId, displayName: demo.name, signInHint: demo.userId === 'user:wada' ? 'user' : demo.name }
+  const created = upsertExternalUser(rawInput, 'external')
+  if (!created) return null
+  return { userId: created.userId, displayName: created.name, signInHint: created.username }
+}
 
 export interface PolicyInput {
   audience: SharePolicy['audience']
@@ -13,8 +36,12 @@ export interface PolicyInput {
 
 /** Everyone a policy audience covers at this moment. Never includes the source plant's own users. */
 export function resolveRecipients(siteId: string, audience: SharePolicy['audience'], groups: ShareGroup[]): string[] {
-  const outside = DEMO_ACCOUNTS.filter(account => account.role === 'User' && account.homePlantId !== siteId)
-  if (audience.type === 'user') return outside.filter(account => account.userId === audience.id).map(account => account.userId)
+  const outside = [...DEMO_ACCOUNTS, ...loadExternalUsers()].filter(account => account.role === 'User' && account.homePlantId !== siteId)
+  if (audience.type === 'user') {
+    const clean = normalizeUsername(audience.id)
+    const direct = outside.filter(account => account.userId.toLowerCase() === clean || account.userId === externalUserId(clean))
+    return direct.map(account => account.userId)
+  }
   if (audience.type === 'plant') return outside.filter(account => account.homePlantId === audience.id).map(account => account.userId)
   const members = groups.find(group => group.id === audience.id)?.memberIds ?? []
   return outside.filter(account => members.includes(account.userId)).map(account => account.userId)

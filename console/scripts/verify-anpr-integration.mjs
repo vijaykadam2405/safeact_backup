@@ -18,10 +18,7 @@ try {
   const { getRole, setRole, getOperatorInfo } = await server.ssrLoadModule('/src/features/anpr/role.ts')
   check(getRole() === 'admin', 'Default role is admin')
   setRole('security')
-  check(memory.get('gt_role') === 'security', 'setRole updates localStorage persistence')
-  check(getRole() === 'security', 'getRole retrieves active security role')
-  const guardOp = getOperatorInfo('security')
-  check(guardOp.badge === 'DUTY GUARD' && guardOp.name.includes('Prasad'), 'Security guard operator profile verified')
+  check(getRole() === 'admin', 'ANPR workspace locks to Admin-only perspective')
   const adminOp = getOperatorInfo('admin')
   check(adminOp.badge === 'ADMIN' && adminOp.name.includes('Sharma'), 'Admin operator profile verified')
   setRole('admin')
@@ -40,7 +37,7 @@ try {
   const { PlantShell } = await server.ssrLoadModule('/src/layouts/PlantShell.tsx')
   const { AnprProvider } = await server.ssrLoadModule('/src/features/anpr/state/AnprProvider.tsx')
   const pages = {
-    Dashboard: 'dashboard', GateCameras: 'cameras', Reports: 'reports', AuditLogs: 'audit', Users: 'users', Security: 'security', TransactionDetail: 'transaction/GT-TEST',
+    Dashboard: 'dashboard', GateCameras: 'cameras', Reports: 'reports', AuditLogs: 'audit', Users: 'users', Security: 'security', Transactions: 'transactions', TransactionDetail: 'transaction/GT-TEST',
     'vehicles/VehiclesList': 'vehicles', 'vehicles/AddVehicle': 'vehicles/new', 'vehicles/VehicleDetails': 'vehicles/MH-12-AB-1234',
     'drivers/DriversList': 'drivers', 'drivers/AddDriver': 'drivers/new', 'drivers/DriverDetails': 'drivers/rajesh-kumar',
     'gate/entry/Capture': 'inbound/capture', 'gate/entry/IdentifyVerify': 'inbound/verify', 'gate/entry/MaterialWeight': 'inbound/material', 'gate/entry/ReviewConfirm': 'inbound/review',
@@ -48,32 +45,29 @@ try {
     Login: 'login', DesignGallery: 'design',
   }
   const element = React.createElement
+  memory.set('safeact:anpr:v2:chakan', JSON.stringify({ collections: { transactions: [
+    { id: 'GT-TEST', name: 'QA 01 AA 0001', detail: 'Entry authorised (demo)', status: 'Inside' },
+  ] } }))
   for (const [file, pagePath] of Object.entries(pages)) {
     const { default: Page } = await server.ssrLoadModule(`/src/features/anpr/pages/${file}.tsx`)
+    const routePath = file === 'TransactionDetail' ? '/site/:siteId/module/access/transaction/:id' : '/site/:siteId/module/access/*'
     const content = element(SessionProvider, null, element(MemoryRouter, { initialEntries: [`/site/chakan/module/access/${pagePath}`] }, element(Routes, null,
-      element(Route, { path: '/site/:siteId/module/access/*', element: element(ConsoleProvider, { siteId: 'chakan' }, element('div', { className: 'app' }, element(StatusBar), element(PlantShell, { wide: true, tail: 'Access & ANPR' }, element(AnprProvider, { siteId: 'chakan' }, element(Page))))) }),
+      element(Route, { path: routePath, element: element(ConsoleProvider, { siteId: 'chakan' }, element('div', { className: 'app' }, element(StatusBar), element(PlantShell, { wide: true, tail: 'Access & ANPR' }, element(AnprProvider, { siteId: 'chakan' }, element(Page))))) }),
     )))
     const html = renderToString(content)
     check(html.includes('SafeAct') && html.includes('Plant navigation'), `${file} renders in the shared SafeAct shell`)
     check(!html.includes('<iframe') && !html.includes('anpr-sidebar') && !html.includes('anpr-design-canvas'), `${file} is a native page, without the old shell/canvas`)
+    if (file === 'TransactionDetail') check(html.includes('QA 01 AA 0001') && html.includes('Completed Logistical Timeline') && html.includes('Audit Trail Logs') && html.includes('Download receipt'), 'The transaction route renders full transaction details for saved trips')
   }
+  memory.delete('safeact:anpr:v2:chakan')
   const { default: Dashboard } = await server.ssrLoadModule('/src/features/anpr/pages/Dashboard.tsx')
   const shared = renderToString(element(MemoryRouter, null, element(Dashboard, { shared: true })))
   check(shared.includes('Gate Activity') && !shared.includes('Recent Vehicle Entries') && !shared.includes('Overstay Watchlist'), 'Shared dashboard keeps analytics without operational records')
   const { AccessAnpr } = await server.ssrLoadModule('/src/features/anpr/AccessAnpr.tsx')
-  // Admin POV rendering check
-  memory.set('gt_role', 'admin')
-  const adminAnprHtml = renderToString(element(SessionProvider, null, element(MemoryRouter, { initialEntries: ['/site/chakan/module/access/dashboard'] }, element(AccessAnpr, { siteId: 'chakan' }))))
-  check(adminAnprHtml.includes('Admin POV') && adminAnprHtml.includes('A. K. Sharma') && adminAnprHtml.includes('GATE-04'), 'Admin POV shows admin operator banner and gate')
-  check(adminAnprHtml.includes('Overview') && adminAnprHtml.includes('Vehicles') && adminAnprHtml.includes('Drivers'), 'Admin POV exposes full administrative navigation tabs')
-
-  // Security Guard POV rendering check
-  memory.set('gt_role', 'security')
-  const securityAnprHtml = renderToString(element(SessionProvider, null, element(MemoryRouter, { initialEntries: ['/site/chakan/module/access/cameras'] }, element(AccessAnpr, { siteId: 'chakan' }))))
-  check(securityAnprHtml.includes('Security Guard POV') && securityAnprHtml.includes('R. Prasad') && securityAnprHtml.includes('DUTY GUARD'), 'Security POV shows security guard operator banner')
-  check(securityAnprHtml.includes('Inbound') && securityAnprHtml.includes('Outbound') && securityAnprHtml.includes('Gate cameras'), 'Security POV exposes gate operation tabs')
-  check(!securityAnprHtml.includes('>Vehicles<') && !securityAnprHtml.includes('>Drivers<') && !securityAnprHtml.includes('>Users<'), 'Security POV restricts admin-only tabs from navigation')
-  memory.set('gt_role', 'admin')
+  const anprHtml = renderToString(element(SessionProvider, null, element(MemoryRouter, { initialEntries: ['/site/chakan/module/access/dashboard'] }, element(AccessAnpr, { siteId: 'chakan' }))))
+  check(!anprHtml.includes('A. K. Sharma') && !anprHtml.includes('SYS ONLINE') && !anprHtml.includes('Demo data') && !anprHtml.includes('Saved gate transactions'), 'Operator status bar, demo data badge, and saved gate transactions are omitted')
+  check(anprHtml.includes('Overview') && anprHtml.includes('Transactions') && anprHtml.includes('Vehicles') && anprHtml.includes('Drivers') && anprHtml.includes('Gate cameras') && !anprHtml.includes('Design Specs'), 'ANPR workspace exposes full admin navigation tabs without Design Specs')
+  check(!anprHtml.includes('aria-label="Breadcrumb"'), 'Breadcrumbs are removed from the shell')
 
   const css = fs.readFileSync('src/styles/anpr-native.css', 'utf8')
   check(css.includes('var(--accent)') && css.includes('var(--font-body)') && css.includes('var(--surface)'), 'Module CSS uses SafeAct palette and font tokens')

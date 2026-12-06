@@ -14,7 +14,7 @@ const recentVisits = [
 
 export default function VehicleDetails() {
   const { id } = useParams();
-  const vehiclePlate = id ? decodeURIComponent(id).replace(/-/g, ' ') : 'MH 12 AB 1234';
+  const vehiclePlate = id ? id.replace(/-/g, ' ') : 'MH 12 AB 1234';
   const [vehicles] = useAnprCollection('vehicles', ALL_VEHICLES);
   const vehicle = vehicles.find(item => item.plate.replace(/\s+/g, '').toUpperCase() === vehiclePlate.replace(/\s+/g, '').toUpperCase());
   const navigate = useNavigate();
@@ -32,11 +32,11 @@ export default function VehicleDetails() {
             <div className="flex items-center gap-3">
               <h2 className="font-mono font-bold text-[26px] text-slate-900 tracking-[0.08em]">{vehiclePlate}</h2>
               <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5">
-                <Truck size={12} /> HEAVY TRUCK
+                <Truck size={12} /> {vehicle?.type ?? 'Heavy truck'}
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-green-50 text-green-700 text-[11px] font-bold border border-green-200">ACTIVE</span>
+              <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200">{vehicle?.status ?? 'Sample'}</span>
             </div>
-            <p className="text-[12px] text-slate-500 mt-1">ABC Transport Pvt. Ltd. · Tata Motors · White</p>
+            <p className="text-[12px] text-slate-500 mt-1">{vehicle?.transporter || vehicle?.owner || 'Sample vehicle details'}</p>
           </div>
         </div>
         <div className="flex gap-2">

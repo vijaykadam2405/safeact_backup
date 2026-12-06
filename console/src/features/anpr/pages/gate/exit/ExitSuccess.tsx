@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useAnpr, useAnprCollection } from '../../../state/AnprProvider';
+import { useAnpr, useAnprCollection, useAnprField } from '../../../state/AnprProvider';
 import { useNavigate } from '@/features/anpr/navigation';
+import type { GateTransactionRecord } from '../../../state/transactions';
 import {
   CheckCircle, Truck, User, Layers, Scale, FileText,
   ClipboardList, Clock, Flag, RotateCcw, Shield,
@@ -82,7 +83,15 @@ function DocPill({ label, status }: { label: string; status: DocStatus }) {
 
 export default function ExitSuccess() {
   const { log } = useAnpr();
-  const [, setTransactions] = useAnprCollection<{ id: string; name: string; detail: string; status: string }>('transactions', []);
+  const [driverName] = useAnprField('exitWeight.driverName', 'Rajesh Kumar');
+  const [driverMobile] = useAnprField('exitWeight.driverMobile', '+91 98765 43210');
+  const [dlNo] = useAnprField('exitWeight.dlNo', 'RJ-2418-2031-2345');
+  const [matName] = useAnprField('exitWeight.matName', 'Iron Ore — Grade A');
+  const [challanNo] = useAnprField('exitWeight.challanNo', 'CDR-2026-00487');
+  const [wbId] = useAnprField('exitWeight.wbId', 'WEIGHBRIDGE-02');
+  const [notes] = useAnprField('exitDriver.notes', '');
+  const [fileNames] = useAnprField<Record<string, string>>('exitDriver.fileNames', {});
+  const [, setTransactions] = useAnprCollection<GateTransactionRecord>('transactions', []);
   const navigate = useNavigate();
   const [confirmed, setConfirmed] = useState(false);
   const [dispatched, setDispatched] = useState(false);
@@ -99,12 +108,12 @@ export default function ExitSuccess() {
           <p className="text-[13px] text-slate-500 mb-6">Gate opened. Exit transaction logged and closed successfully.</p>
           <div className="text-left space-y-2 mb-6 bg-slate-50 rounded-xl p-4">
             {[
-              ['Transaction ID',    'GT-2026-00481'],
+              ['Transaction ID',    transactionId || 'GT-2026-00481'],
               ['Vehicle Plate',     'RJ 14 CV 0002'],
-              ['Driver',            'Rajesh Kumar'],
-              ['Material',          'Iron Ore — 11,940 kg (unloaded)'],
-              ['Entry Time',        '09:14 AM — 26 Jan 2026'],
-              ['Exit Time',         '01:46 PM — 26 Jan 2026'],
+              ['Driver',            driverName],
+              ['Material',          `${matName} — 11,940 kg (unloaded)`],
+              ['Entry Time',        '09:14 AM — 05 Dec 2026'],
+              ['Exit Time',         '01:46 PM — 05 Dec 2026'],
               ['Total Time in Yard', '4h 32m'],
               ['Decision',          'AUTHORIZED EXIT'],
             ].map(([l, v]) => (
@@ -122,8 +131,8 @@ export default function ExitSuccess() {
               <button onClick={() => navigate(`/transaction/${transactionId}`)} className="py-2.5 border border-slate-300 rounded-xl text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition">
                 View Transaction
               </button>
-              <button onClick={() => navigate('/dashboard')} className="py-2.5 border border-slate-300 rounded-xl text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition">
-                Dashboard
+              <button onClick={() => navigate('/transactions')} className="py-2.5 border border-slate-300 rounded-xl text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition">
+                Transactions
               </button>
             </div>
           </div>
@@ -363,7 +372,78 @@ export default function ExitSuccess() {
             </button>
             <button
               disabled={!confirmed}
-              onClick={() => { if (!confirmed) return; const id = 'GT-' + crypto.randomUUID().slice(0, 8).toUpperCase(); setTransactionId(id); setTransactions(previous => [{ id, name: 'RJ 14 CV 0002', detail: 'Exit authorised (demo)', status: 'Exited' }, ...previous]); log('Exit authorised (demo)', id); setDispatched(true); }}
+              onClick={() => {
+                if (!confirmed) return;
+                const id = 'GT-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+                const now = new Date();
+                const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const exitLabel = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                const attachedDocs = Object.values(fileNames).filter(Boolean);
+                const record: GateTransactionRecord = {
+                  id,
+                  plate: 'RJ 14 CV 0002',
+                  status: 'Exited',
+                  statusBadge: 'CLOSED TRANSACTION',
+                  flowType: 'Outbound Completed',
+                  date: '05 Dec 2026',
+                  entryTime: '09:14 AM',
+                  exitTime: exitLabel,
+                  gate: 'GATE-04',
+                  detail: `${matName} · Outbound exit completed`,
+                  timeline: [
+                    { label: 'Entry Recorded', time: '09:14 AM', done: true },
+                    { label: 'Security Check', time: '09:15 AM', done: true },
+                    { label: 'Material Rec.', time: '09:16 AM', done: true },
+                    { label: 'Weight Captured', time: '09:17 AM', done: true },
+                    { label: 'Entry Confirmed', time: '09:18 AM', done: true },
+                    { label: 'Exit Initiated', time: exitLabel, done: true },
+                    { label: 'Exit Weight', time: exitLabel, done: true },
+                    { label: 'Exit Confirmed', time: exitLabel, done: true },
+                  ],
+                  vehicle: {
+                    type: 'Heavy Commercial Trailer',
+                    owner: 'ABC Transport Pvt. Ltd.',
+                    databaseMatch: 'Active Contractor',
+                  },
+                  driver: {
+                    name: driverName,
+                    licenseNo: dlNo,
+                    contact: driverMobile,
+                  },
+                  decision: {
+                    badge: 'AUTHORIZED BY OPERATOR',
+                    notes: notes || `Driver submitted challan no. ${challanNo}. All exit verification checks passed.`,
+                    operator: 'Admin',
+                  },
+                  evidenceImages: {
+                    entry: 'ANPR_CAM_01_IN.PNG',
+                    exit: 'ANPR_CAM_04_OUT.PNG',
+                  },
+                  auditTrail: [
+                    { action: 'Exit Confirmed', by: 'Admin', time: hm },
+                    { action: 'Weighbridge Out', by: 'SYS_WB4', time: hm },
+                    { action: 'ANPR Cam Exit', by: 'SYS_ANPR4', time: hm },
+                    { action: 'Weight Verified', by: 'R. Prasad', time: '09:18' },
+                  ],
+                  material: {
+                    declared: matName,
+                    challanQty: '12.00 Tons',
+                    challanNo,
+                    verificationUnit: wbId,
+                  },
+                  weighbridge: {
+                    entryWeight: '20.45 Tons',
+                    exitWeight: '8.51 Tons',
+                    netDifference: '11.94 Tons (Within Tolerance)',
+                    isExactMatch: true,
+                  },
+                  documents: attachedDocs.length > 0 ? attachedDocs : undefined,
+                };
+                setTransactionId(id);
+                setTransactions(previous => [record, ...previous]);
+                log('Exit authorised', id);
+                setDispatched(true);
+              }}
               className="flex items-center justify-center gap-2 px-8 py-3 bg-green-600 hover:bg-green-700 text-white font-display font-bold text-[14px] tracking-wide rounded-xl transition shadow-md"
             >
               <CheckCircle size={16} /> CONFIRM EXIT &amp; OPEN GATE

@@ -32,9 +32,8 @@ The user has repeatedly made the following decisions:
 3. Integrate ANPR inside the SafeAct website. It must reuse the SafeAct layout,
    navigation, styling system, plant scope, and authorization rather than feel
    like a separate application or merely link to another website.
-4. The provided `anpr code` folder is source/reference material. Its functional
-   screens have been brought into `console/src/features/anpr`; the original
-   folder should be retained rather than used as a second app.
+4. All supplied ANPR screens are integrated in `console/src/features/anpr`.
+   The original standalone folder and local source snapshots were removed after verification.
 5. Work page-by-page and preserve context between each requested refinement.
 6. For top bars, remove only the explicitly-requested telemetry blocks;
    retain SafeAct branding, the selected plant identity, plant selector,
@@ -124,7 +123,6 @@ the user's instruction.
 
 ```text
 SafeAct/
-  anpr code/                   Original standalone/reference ANPR source
   console/                     Active SafeAct React app — edit here
     src/
       app/                      App providers and router

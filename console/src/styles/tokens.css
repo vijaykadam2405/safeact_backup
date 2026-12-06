@@ -29,27 +29,37 @@
   --crit-wash: #f3deda;
   --hazard: #d99a0b;
 
-  --font-display: 'IBM Plex Sans Condensed', 'Helvetica Neue', Arial, sans-serif;
-  --font-body: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
-  --font-data: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-display: 'Space Grotesk', 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Inter', 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-data: 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
 
-  --r: 3px;
-  --rail: 236px;
+  --shell-bar: #fbfaf8;
+  --shell-rail: #f5f4f0;
+  --shell-hover: rgba(21, 24, 26, 0.05);
+  --shell-active: rgba(11, 110, 117, 0.11);
+
+  --r: 5px;
+  --rail: 256px;
+  --topbar-h: 58px;
   --insp: 316px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #121415;
-    --surface: #1a1d1f;
-    --surface-2: #232729;
-    --surface-3: #2d3234;
-    --line: #343a3c;
-    --line-soft: #272c2e;
-    --ink: #ecedeb;
-    --ink-2: #9ea4a6;
-    --ink-3: #70777a;
+    --bg: #111315;
+    --surface: #181b1e;
+    --surface-2: #212529;
+    --surface-3: #2a2f34;
+    --shell-bar: #16191c;
+    --shell-rail: #14171a;
+    --shell-hover: rgba(255, 255, 255, 0.055);
+    --shell-active: rgba(53, 178, 187, 0.14);
+    --line: #2d3338;
+    --line-soft: #23282c;
+    --ink: #eff1f3;
+    --ink-2: #9ba3aa;
+    --ink-3: #6c747c;
     --accent: #35b2bb;
     --accent-hi: #55cbd3;
     --accent-wash: #13302f;
@@ -65,15 +75,19 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121415;
-  --surface: #1a1d1f;
-  --surface-2: #232729;
-  --surface-3: #2d3234;
-  --line: #343a3c;
-  --line-soft: #272c2e;
-  --ink: #ecedeb;
-  --ink-2: #9ea4a6;
-  --ink-3: #70777a;
+  --bg: #111315;
+  --surface: #181b1e;
+  --surface-2: #212529;
+  --surface-3: #2a2f34;
+  --shell-bar: #16191c;
+  --shell-rail: #14171a;
+  --shell-hover: rgba(255, 255, 255, 0.055);
+  --shell-active: rgba(53, 178, 187, 0.14);
+  --line: #2d3338;
+  --line-soft: #23282c;
+  --ink: #eff1f3;
+  --ink-2: #9ba3aa;
+  --ink-3: #6c747c;
   --accent: #35b2bb;
   --accent-hi: #55cbd3;
   --accent-wash: #13302f;

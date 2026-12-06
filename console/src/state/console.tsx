@@ -3,15 +3,13 @@ import { APPLIANCES, RESOLVED_MODULES } from '@/registry'
 import type { ApplianceDef, CameraDef, EventRecord } from '@/registry'
 import { computeLoad, type PlantLoad } from '@/lib/capacity'
 import { readJson, writeJson } from '@/lib/storage'
+import { loadConfiguration, PLANT_CONFIGURATION_CHANGED, PLANT_CONFIGURATION_PREFIX, type Assignment, type Configuration, type Enabled } from './plantConfiguration'
 import { getPlant, plantFixtures } from '@/data/plants'
 import { useSession } from '@/auth/SessionProvider'
 import { services } from '@/services'
-import { useAsync } from '@/hooks/useAsync'
+import { useAssignments, useCameras, useModelDefinitions } from '@/hooks/data'
 import { cameraCompatibility, moduleAssignment, type Camera } from '@/domain/camera'
 
-type Enabled = Record<string, Record<string, boolean>>
-type Assignment = Record<string, string[]>
-interface Configuration { version: 1; applianceId: string; liveFps: number; enabled: Enabled; assignment: Assignment }
 interface ConsoleState {
   siteId: string
   plant: ReturnType<typeof getPlant>
@@ -29,34 +27,6 @@ interface ConsoleState {
   load: PlantLoad
 }
 
-function initialConfiguration(siteId: string): Configuration {
-  const fixtures = plantFixtures(siteId), plant = getPlant(siteId)
-  const enabled: Enabled = {}, assignment: Assignment = {}
-  for (const module of RESOLVED_MODULES) {
-    enabled[module.id] = Object.fromEntries(module.capabilities.map(capability => [capability.id, Boolean(capability.defaultOn) && capability.availability === 'available']))
-    assignment[module.id] = [...(fixtures.assignment[module.id] ?? [])]
-  }
-  return { version: 1, applianceId: plant?.appliance.includes('Ada') ? 'ada' : 'spark', liveFps: 1, enabled, assignment }
-}
-
-function loadConfiguration(siteId: string): Configuration {
-  const fallback = initialConfiguration(siteId)
-  const saved = readJson<Partial<Configuration>>(`safeact:configuration:v1:${siteId}`, {})
-  if (saved.version !== 1) return fallback
-  for (const module of RESOLVED_MODULES) {
-    for (const capability of module.capabilities) {
-      const value = saved.enabled?.[module.id]?.[capability.id]
-      if (typeof value === 'boolean') fallback.enabled[module.id][capability.id] = value && capability.availability === 'available'
-    }
-    const assigned = saved.assignment?.[module.id]
-    if (Array.isArray(assigned)) fallback.assignment[module.id] = [...new Set(assigned.filter((id): id is string => typeof id === 'string'))]
-  }
-  if (APPLIANCES.some(appliance => appliance.id === saved.applianceId)) fallback.applianceId = saved.applianceId!
-  if ([1, 2, 5].includes(saved.liveFps ?? 0)) fallback.liveFps = saved.liveFps!
-  return fallback
-}
-
-export const CAMERAS_CHANGED = 'safeact:cameras-changed'
 const toCameraDef = (camera: Camera): CameraDef => ({ id: camera.id, name: camera.name, zone: camera.zone, ingestMbps: camera.health.bitrateMbps || 3.81, mmPerPx: camera.mmPerPx })
 
 const Context = createContext<ConsoleState | null>(null)
@@ -67,14 +37,9 @@ export function ConsoleProvider({ siteId, children }: { siteId: string; children
   const [storageError, setStorageError] = useState('')
   const fixtures = useMemo(() => plantFixtures(siteId), [siteId])
   // Cameras and their model assignments are the ones the Control Room manages, for every plant.
-  const registered = useAsync(() => services.cameras.list(siteId), [siteId])
-  const assigned = useAsync(() => services.cameras.listAssignments(siteId), [siteId])
-  const definitions = useAsync(() => services.models.listDefinitions(), [])
-  useEffect(() => {
-    const refresh = () => { registered.reload(); assigned.reload() }
-    window.addEventListener(CAMERAS_CHANGED, refresh)
-    return () => window.removeEventListener(CAMERAS_CHANGED, refresh)
-  }, [registered, assigned])
+  const registered = useCameras(siteId)
+  const assigned = useAssignments(siteId)
+  const definitions = useModelDefinitions()
   const cameras = useMemo(() => (registered.data ?? []).map(toCameraDef), [registered.data])
   const { enabled, liveFps } = configuration
   // A camera runs a module when a model of that module is assigned to it. Cameras that no longer exist are ignored.
@@ -87,7 +52,12 @@ export function ConsoleProvider({ siteId, children }: { siteId: string; children
   const admin = isAdmin(siteId)
   useEffect(() => {
     if (!admin) return
-    setStorageError(writeJson(`safeact:configuration:v1:${siteId}`, configuration) ? '' : 'Configuration is available for this session only; browser storage is unavailable.')
+    const key = `${PLANT_CONFIGURATION_PREFIX}${siteId}`
+    const saved = JSON.stringify(readJson<Configuration | null>(key, null))
+    if (saved === JSON.stringify(configuration)) return
+    const ok = writeJson(key, configuration)
+    setStorageError(ok ? '' : 'Configuration is available for this session only; browser storage is unavailable.')
+    if (ok) window.dispatchEvent(new Event(PLANT_CONFIGURATION_CHANGED))
   }, [configuration, siteId, admin])
   const load = useMemo(() => computeLoad({ assignment, enabled, appliance, liveFps, cameras }), [assignment, enabled, appliance, liveFps, cameras])
   return <Context.Provider value={{ siteId, plant: getPlant(siteId), events: fixtures.events, cameras, storageError, appliance, liveFps, enabled, assignment, load,

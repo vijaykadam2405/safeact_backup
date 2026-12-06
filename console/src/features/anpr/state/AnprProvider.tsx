@@ -1,3 +1,4 @@
+import { notify as showNotice, type NoticeTone } from '@/lib/notifications'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { readJson, writeJson } from '@/lib/storage'
 import { useSession } from '@/auth/SessionProvider'
@@ -13,7 +14,8 @@ interface AnprContext {
   log: (action: string, reference: string) => void
   legacy: Record<string, unknown[]>
   pickFile: () => Promise<File | null>
-  notify: (message: string) => void
+  pickFiles: () => Promise<File[]>
+  notify: (message: string, tone?: NoticeTone) => void
   role: Role
   setRole: (role: Role) => void
   toggleRole: () => void
@@ -33,9 +35,11 @@ export function AnprProvider({ siteId, children }: { siteId: string; children: R
   })
   const [legacy] = useState(() => readJson<Record<string, unknown[]>>(`safeact:anpr:v1:${siteId}`, {}))
   const [error, setError] = useState('')
-  const [notice, notify] = useState('')
+  const notify = (message: string, tone: NoticeTone = 'success') => showNotice(tone, message)
   const input = useRef<HTMLInputElement>(null)
+  const multiInput = useRef<HTMLInputElement>(null)
   const pending = useRef<((file: File | null) => void) | null>(null)
+  const pendingMany = useRef<((files: File[]) => void) | null>(null)
 
   const setRole = (newRole: Role) => {
     setRoleState(newRole)
@@ -52,9 +56,17 @@ export function AnprProvider({ siteId, children }: { siteId: string; children: R
 
   useEffect(() => {
     const element = input.current
+    const multi = multiInput.current
     const cancel = () => { pending.current?.(null); pending.current = null }
+    const cancelMany = () => { pendingMany.current?.([]); pendingMany.current = null }
     element?.addEventListener('cancel', cancel)
-    return () => { element?.removeEventListener('cancel', cancel); cancel() }
+    multi?.addEventListener('cancel', cancelMany)
+    return () => {
+      element?.removeEventListener('cancel', cancel)
+      multi?.removeEventListener('cancel', cancelMany)
+      cancel()
+      cancelMany()
+    }
   }, [])
 
   const pickFile = () => new Promise<File | null>(resolve => {
@@ -65,6 +77,14 @@ export function AnprProvider({ siteId, children }: { siteId: string; children: R
     input.current.click()
   })
 
+  const pickFiles = () => new Promise<File[]>(resolve => {
+    if (!admin || !multiInput.current) { resolve([]); return }
+    pendingMany.current?.([])
+    pendingMany.current = resolve
+    multiInput.current.value = ''
+    multiInput.current.click()
+  })
+
   useEffect(() => {
     if (admin) setError(writeJson(`safeact:anpr:v2:${siteId}`, state) ? '' : 'Changes remain in this session because browser storage is unavailable.')
   }, [state, siteId, admin])
@@ -73,7 +93,7 @@ export function AnprProvider({ siteId, children }: { siteId: string; children: R
   const log = (action: string, reference: string) => update(previous => ({ ...previous, activity: [{ id: crypto.randomUUID(), at: new Date().toISOString(), action, reference }, ...previous.activity] }))
 
   return (
-    <Context.Provider value={{ state, update, log, legacy, pickFile, notify, role, setRole, toggleRole, operator, isSecurityPov, isAdminPov }}>
+    <Context.Provider value={{ state, update, log, legacy, pickFile, pickFiles, notify, role, setRole, toggleRole, operator, isSecurityPov, isAdminPov }}>
       <input
         ref={input}
         type="file"
@@ -82,13 +102,30 @@ export function AnprProvider({ siteId, children }: { siteId: string; children: R
         onChange={event => {
           const file = event.target.files?.[0]
           const valid = file && file.size <= 20 * 1024 * 1024 && /\.(pdf|png|jpe?g|webp)$/i.test(file.name)
-          if (file && !valid) notify('Choose an image or PDF smaller than 20 MB.')
+          if (file && !valid) notify('Choose a PDF or supported image up to 20 MB.', 'warning')
           pending.current?.(valid ? file : null); pending.current = null
           if (valid) { notify(`${file.name} attached locally. Document verification is not connected.`); log('Local document attached', file.name) }
         }}
       />
+      <input
+        ref={multiInput}
+        type="file"
+        multiple
+        hidden
+        accept=".pdf,.png,.jpg,.jpeg,.webp"
+        onChange={event => {
+          const selected = [...(event.target.files ?? [])]
+          const validFiles = selected.filter(file => file.size <= 20 * 1024 * 1024 && /\.(pdf|png|jpe?g|webp)$/i.test(file.name))
+          const skipped = selected.length - validFiles.length
+          if (skipped) notify(`${skipped} file(s) skipped. Choose PDF, PNG, JPG or WebP files up to 20 MB.`, 'warning')
+          pendingMany.current?.(validFiles); pendingMany.current = null
+          if (validFiles.length > 0) {
+            notify(`${validFiles.length} document${validFiles.length === 1 ? '' : 's'} attached locally.`)
+            log('Bulk documents attached', `${validFiles.length} file(s)`)
+          }
+        }}
+      />
       {error && <p role="alert" className="note warn">{error}</p>}
-      {notice && <p className="note" role="status">{notice}</p>}
       {children}
     </Context.Provider>
   )

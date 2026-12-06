@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAnpr, useAnprCollection, useAnprField } from '../../../state/AnprProvider';
 import { inboundWeight } from '../../../state/weight';
 import { useNavigate } from '@/features/anpr/navigation';
+import type { GateTransactionRecord } from '../../../state/transactions';
 import {
   CheckCircle, Camera, User, Truck, FileText, Scale,
   ClipboardList, MapPin, Clock, Shield, Flag, RotateCcw,
@@ -99,7 +100,7 @@ export default function ReviewConfirm() {
   const [notes] = useAnprField('entry.notes', 'All tie-down straps secured. Tarpaulin cover in place. Seal intact — SL-2026-04871.');
   const weight = inboundWeight(gross, tare);
   const { log } = useAnpr();
-  const [, setTransactions] = useAnprCollection<{ id: string; name: string; detail: string; status: string }>('transactions', []);
+  const [, setTransactions] = useAnprCollection<GateTransactionRecord>('transactions', []);
   const [transactionId, setTransactionId] = useState('');
   const navigate = useNavigate();
   const [confirmed, setConfirmed] = useState(false);
@@ -116,10 +117,10 @@ export default function ReviewConfirm() {
           <p className="text-[13px] text-slate-500 mb-6">Gate pass issued. Transaction logged successfully.</p>
           <div className="text-left space-y-2 mb-6 bg-slate-50 rounded-xl p-4">
             {[
-              ['Transaction ID', 'GT-2026-00481'],
+              ['Transaction ID', transactionId || 'GT-2026-00481'],
               ['Vehicle Plate',  'RJ 14 CV 0002'],
               ['Driver',         'Rajesh Kumar'],
-              ['Entry Time',     '09:14 AM — 26 Jan 2026'],
+              ['Entry Time',     '09:14 AM — 05 Dec 2026'],
               ['Material',       'Iron Ore — 12,000 kg'],
               ['Net Weight',     `${weight.netKg?.toLocaleString('en-IN') ?? '—'} kg`],
               ['Decision',       'AUTHORIZED'],
@@ -138,8 +139,8 @@ export default function ReviewConfirm() {
               <button onClick={() => navigate(`/transaction/${transactionId}`)} className="py-2.5 border border-slate-300 rounded-xl text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition">
                 View Transaction
               </button>
-              <button onClick={() => navigate('/dashboard')} className="py-2.5 border border-slate-300 rounded-xl text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition">
-                Dashboard
+              <button onClick={() => navigate('/transactions')} className="py-2.5 border border-slate-300 rounded-xl text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition">
+                Transactions
               </button>
             </div>
           </div>
@@ -546,7 +547,74 @@ export default function ReviewConfirm() {
 
                 <div className="space-y-2.5 mt-auto">
                   <button
-                    onClick={() => { if (!confirmed || !weight.valid) return; const id = 'GT-' + crypto.randomUUID().slice(0, 8).toUpperCase(); setTransactionId(id); setTransactions(previous => [{ id, name: 'RJ 14 CV 0002', detail: 'Entry authorised (demo)', status: 'Inside' }, ...previous]); log('Entry authorised (demo)', id); setShowSuccess(true); }}
+                    onClick={() => {
+                      if (!confirmed || !weight.valid) return;
+                      const id = 'GT-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+                      const now = new Date();
+                      const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                      const timeLabel = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                      const record: GateTransactionRecord = {
+                        id,
+                        plate: 'RJ 14 CV 0002',
+                        status: 'Inside',
+                        statusBadge: 'ACTIVE INSIDE YARD',
+                        flowType: 'Inbound',
+                        date: '05 Dec 2026',
+                        entryTime: timeLabel,
+                        gate: 'GATE-01',
+                        detail: 'Iron Ore — Grade A · Inbound gate authorised',
+                        timeline: [
+                          { label: 'Entry Recorded', time: timeLabel, done: true },
+                          { label: 'Security Check', time: timeLabel, done: true },
+                          { label: 'Material Rec.', time: timeLabel, done: true },
+                          { label: 'Weight Captured', time: timeLabel, done: true },
+                          { label: 'Entry Confirmed', time: timeLabel, done: true },
+                          { label: 'Exit Initiated', time: 'Pending', done: false },
+                          { label: 'Exit Weight', time: 'Pending', done: false },
+                          { label: 'Exit Confirmed', time: 'Pending', done: false },
+                        ],
+                        vehicle: {
+                          type: 'Heavy Commercial Trailer',
+                          owner: 'ABC Transport Pvt. Ltd.',
+                          databaseMatch: 'Active Contractor',
+                        },
+                        driver: {
+                          name: 'Rajesh Kumar',
+                          licenseNo: 'RJ-2418-2031-2345',
+                          contact: '+91 98765 43210',
+                        },
+                        decision: {
+                          badge: 'AUTHORIZED BY OPERATOR',
+                          notes,
+                          operator: 'Admin',
+                        },
+                        evidenceImages: {
+                          entry: 'ANPR_CAM_01_IN.PNG',
+                          exit: 'PENDING_EXIT_CAPTURE',
+                        },
+                        auditTrail: [
+                          { action: 'Entry Confirmed', by: 'Admin', time: hm },
+                          { action: 'Weight Verified', by: 'SYS_WB1', time: hm },
+                          { action: 'ANPR Cam Entry', by: 'SYS_ANPR1', time: hm },
+                        ],
+                        material: {
+                          declared: 'Iron Ore — Grade A',
+                          challanQty: `${((weight.netKg ?? 12000) / 1000).toFixed(2)} Tons`,
+                          challanNo: 'CDR-2026-00487',
+                          verificationUnit: 'WEIGHBRIDGE-01',
+                        },
+                        weighbridge: {
+                          entryWeight: `${((Number(gross.replace(/,/g, '')) || 20450) / 1000).toFixed(2)} Tons`,
+                          exitWeight: 'Pending exit',
+                          netDifference: `${((weight.netKg ?? 12000) / 1000).toFixed(2)} Tons declared`,
+                          isExactMatch: true,
+                        },
+                      };
+                      setTransactionId(id);
+                      setTransactions(previous => [record, ...previous]);
+                      log('Entry authorised', id);
+                      setShowSuccess(true);
+                    }}
                     disabled={!confirmed || !weight.valid}
                     className="w-full flex items-center justify-center gap-2 py-3 bg-green-600 hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-display font-bold text-[14px] tracking-wide rounded-xl transition shadow-md"
                   >

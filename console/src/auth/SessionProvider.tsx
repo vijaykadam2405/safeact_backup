@@ -1,8 +1,11 @@
+import { clearNotices } from '@/lib/notifications'
+import { getPlant } from '@/data/plants'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { PLANTS } from '@/registry/fleet'
 import { readJson, writeJson } from '@/lib/storage'
 import { canAccess, isPlantAdmin } from './permissions'
 import { authenticateDemo } from './demoCredentials'
+import { findExternalUser, loadExternalUsers } from './externalUsers'
 import type { AccessActivity, AccessGrant, Permission, Session, SharedPermission } from './types'
 
 const SESSION_KEY = 'safeact:session:v1'
@@ -28,7 +31,7 @@ const Context = createContext<SessionContext | null>(null)
 function loadSession(): Session | null {
   const saved = readJson<Partial<Session> | null>(SESSION_KEY, null)
   if (saved?.userId?.startsWith('admin:')) return DEMO_ACCOUNTS[0]
-  return DEMO_ACCOUNTS.find(account => account.userId === saved?.userId) ?? null
+  return [...DEMO_ACCOUNTS, ...loadExternalUsers()].find(account => account.userId === saved?.userId) ?? null
 }
 function loadAccess(): AccessState {
   const saved = readJson<Partial<AccessState>>(ACCESS_KEY, {})
@@ -61,9 +64,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const isAdmin = (siteId: string) => isPlantAdmin(session, siteId)
   const can = (siteId: string, permission: Permission) => canAccess(session, access.grants, siteId, permission, now)
   const grantAccess: SessionContext['grantAccess'] = (siteId, recipientId, permissions, expiresAt) => {
-    const recipient = DEMO_ACCOUNTS.find(account => account.userId === recipientId)
+    const recipient = [...DEMO_ACCOUNTS, ...loadExternalUsers()].find(account => account.userId === recipientId)
     const allowed: SharedPermission[] = ['analytics.view', 'anpr.analytics.view', 'reports.view']
-    if (!isAdmin(siteId) || !PLANTS.some(plant => plant.id === siteId) || !recipient || recipient.role !== 'User' || recipient.homePlantId === siteId || !permissions.length
+    if (!isAdmin(siteId) || !getPlant(siteId) || !recipient || recipient.role !== 'User' || recipient.homePlantId === siteId || !permissions.length
       || permissions.some(value => !allowed.includes(value))
       || expiresAt && (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) return null
     const at = new Date().toISOString()
@@ -80,12 +83,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ session, ...access, storageError, can, isAdmin, grantAccess, revokeAccess,
     signIn: (username, password) => {
       const userId = authenticateDemo(username, password)
-      const account = DEMO_ACCOUNTS.find(item => item.userId === userId)
-      if (!account) return false
-      setSession(account)
+      if (userId) {
+        const account = DEMO_ACCOUNTS.find(item => item.userId === userId)
+        if (!account) return false
+        setSession(account)
+        return true
+      }
+      const external = findExternalUser(username, password)
+      if (!external) return false
+      setSession({ userId: external.userId, name: external.name, role: 'User', homePlantId: external.homePlantId })
       return true
     },
-    signOut: () => setSession(null),
+    signOut: () => { clearNotices(); setSession(null) },
   }}>{children}</Context.Provider>
 }
 

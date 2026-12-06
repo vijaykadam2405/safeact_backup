@@ -16,5 +16,6 @@ export function useAsync<T>(load: () => Promise<T>, deps: unknown[]): AsyncState
     run().then(value => { if (current) { setData(value); setError('') } }).catch(reason => { if (current) setError(reason instanceof Error ? reason.message : 'Request failed') }).finally(() => { if (current) setLoading(false) })
     return () => { current = false }
   }, [run, version])
-  return { data, loading, error, reload: () => setVersion(value => value + 1) }
+  const reload = useCallback(() => setVersion(value => value + 1), [])
+  return { data, loading, error, reload }
 }

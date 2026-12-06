@@ -4,6 +4,7 @@ import type { ResolvedCapability } from '@/registry'
 import { useConsole } from '@/state/console'
 import { Icon } from '@/components/Icon'
 import { AvailabilityTag, ModelCard, Panel, Tag } from '@/components/primitives'
+import { InfoTooltip } from '@/components/InfoTooltip'
 
 /** What a blocked capability is waiting for, named rather than hidden. */
 function waitingOn(cap: ResolvedCapability): string | null {
@@ -18,11 +19,22 @@ function waitingOn(cap: ResolvedCapability): string | null {
   return null
 }
 
-export function ModuleView({ moduleId: selectedModuleId }: { moduleId?: string } = {}) {
+/** Read-only capability & assigned-camera overview for a module. All camera & model configuration happens in Control Room. */
+export function ModuleView({
+  moduleId: selectedModuleId,
+  showHeader = true,
+  showAssignedCameras = true,
+  showBuiltInModels = true,
+}: {
+  moduleId?: string
+  showHeader?: boolean
+  showAssignedCameras?: boolean
+  showBuiltInModels?: boolean
+} = {}) {
   const { moduleId: routeModuleId, siteId } = useParams()
   const moduleId = selectedModuleId ?? routeModuleId
   const Heading = selectedModuleId ? 'h2' : 'h1'
-  const { cameras, enabled, toggleCapability, assignment, toggleCamera, appliance, liveFps } = useConsole()
+  const { cameras, enabled, assignment, appliance, liveFps } = useConsole()
   const mod = moduleId ? moduleById(moduleId) : undefined
 
   if (!mod) return <Navigate to={`/site/${siteId}`} replace />
@@ -32,15 +44,17 @@ export function ModuleView({ moduleId: selectedModuleId }: { moduleId?: string }
 
   return (
     <>
-      <div className="shead">
-        <div className="ttl">
-          <Heading>{mod.name}</Heading>
-          <p>{mod.blurb}</p>
+      {showHeader && (
+        <div className="shead">
+          <div className="ttl title-with-info">
+            <Heading>{mod.name}</Heading>
+            <InfoTooltip title={mod.name} description={mod.blurb} />
+          </div>
+          <Tag kind={mod.readiness}>{mod.readiness}</Tag>
         </div>
-        <Tag kind={mod.readiness}>{mod.readiness}</Tag>
-      </div>
+      )}
 
-      <Panel title="What this module detects" hint="applies to every camera assigned below">
+      <Panel title="Module capabilities" hint="configured per camera inside Control Room">
         <div className="caps">
           {mod.capabilities.map((cap) => {
             const locked = cap.availability !== 'available'
@@ -48,17 +62,11 @@ export function ModuleView({ moduleId: selectedModuleId }: { moduleId?: string }
             const waiting = waitingOn(cap)
             const cost = cap.cost * liveFps * appliance.pctPerUnitFps
             return (
-              <button
+              <div
                 key={cap.id}
-                type="button"
-                role="checkbox"
-                aria-checked={on}
-                aria-disabled={locked}
-                disabled={locked}
-                className={`cap ${on ? 'on' : ''} ${locked ? 'locked' : ''}`}
-                onClick={() => !locked && toggleCapability(mod.id, cap.id)}
+                className={`cap cr-readonly ${on ? 'on' : ''} ${locked ? 'locked' : ''}`}
               >
-                <span className="box">
+                <span className="box" aria-hidden="true">
                   <Icon id="tick" />
                 </span>
                 <span>
@@ -71,44 +79,43 @@ export function ModuleView({ moduleId: selectedModuleId }: { moduleId?: string }
                     {waiting ?? `${cost.toFixed(2)}% per camera · emits ${cap.emits.join(', ')}`}
                   </span>
                 </span>
-              </button>
+              </div>
             )
           })}
         </div>
       </Panel>
 
-      <Panel
-        title="Cameras running this module"
-        hint={`${assigned.length} of ${cameras.length} supplied cameras selected`}
-      >
-        <div className="cams">
-          {!cameras.length && <p className="note">No cameras are registered for this plant. Add one in the Control room.</p>}
-          {cameras.map((cam) => {
-            const on = assigned.includes(cam.id)
-            return (
-              <button
-                key={cam.id}
-                type="button"
-                aria-pressed={on}
-                className={`chip ${on ? 'on' : ''}`}
-                onClick={() => toggleCamera(mod.id, cam.id)}
-              >
-                <span className="dot" />
-                <span>{cam.name}</span>
-                <span className="id">{cam.id}</span>
-              </button>
-            )
-          })}
-        </div>
-      </Panel>
+      {showAssignedCameras && (
+        <Panel
+          title="Assigned cameras (read-only)"
+          hint={`${assigned.length} of ${cameras.length} plant cameras currently running this module`}
+        >
+          <div className="cams">
+            {!cameras.length && <p className="note">No cameras are registered for this plant yet.</p>}
+            {cameras.map((cam) => {
+              const on = assigned.includes(cam.id)
+              return (
+                <div
+                  key={cam.id}
+                  className={`chip cr-readonly ${on ? 'on' : ''}`}
+                >
+                  <span className="dot" />
+                  <span>{cam.name}</span>
+                  <span className="id">{cam.id}</span>
+                </div>
+              )
+            })}
+          </div>
+        </Panel>
+      )}
 
-      <Panel title="Models behind it" hint="hatched means nothing is trained yet">
+      {showBuiltInModels && <Panel title="Models behind it" hint="Hatched cards mark models waiting for training">
         <div className="models">
           {mod.models.map((m) => (
             <ModelCard key={m.id} model={m} />
           ))}
         </div>
-      </Panel>
+      </Panel>}
     </>
   )
 }

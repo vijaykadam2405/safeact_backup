@@ -24,16 +24,16 @@ export async function seed(page, userId, withShares) {
 
 const C = '/site/chakan', A = `${C}/module/access`
 export const ADMIN = [
-  ['home', '/'], ['plant-overview', C], ['command-deck', `${C}/command`], ['model-detail', `${C}/command/models/ppe-det`], ['add-model', `${C}/command/new`],
+  ['home', '/'], ['plant-overview', C], ['model-detail', `${C}/registry/models/ppe-det`], ['add-model', `${C}/registry/new`],
   ['control-room-live', `${C}/live`], ['control-room-cameras', `${C}/live?tab=cameras`], ['control-room-assignment', `${C}/live?tab=assignment`], ['control-room-health', `${C}/live?tab=health`], ['add-camera', `${C}/live/camera/new`],
   ['evidence', `${C}/evidence`], ['discovery-review', `${C}/review`], ['model-registry', `${C}/registry`],
-  ['module-ppe', `${C}/module/ppe`], ['module-vehicles', `${C}/module/vehicles`],
+  ['module-ppe', `${C}/module/ppe`], ['module-vehicles', `${C}/module/vehicles`], ['module-defects', `${C}/module/defects`], ['module-instruments', `${C}/module/instruments`], ['module-metrology', `${C}/module/metrology`],
   ['sharing-shares', `${C}/access`], ['sharing-requests', `${C}/access?tab=requests`], ['sharing-groups', `${C}/access?tab=groups`], ['sharing-audit', `${C}/access?tab=audit`], ['sharing-direct-grants', `${C}/access?tab=grants`],
   ['anpr-dashboard', `${A}/dashboard`], ['anpr-inbound-capture', `${A}/inbound/capture`], ['anpr-inbound-verify', `${A}/inbound/verify`], ['anpr-inbound-material', `${A}/inbound/material`], ['anpr-inbound-review', `${A}/inbound/review`],
   ['anpr-outbound-capture', `${A}/outbound/capture`], ['anpr-outbound-documents', `${A}/outbound/documents`], ['anpr-outbound-weight', `${A}/outbound/weight`], ['anpr-outbound-match', `${A}/outbound/match`], ['anpr-outbound-review', `${A}/outbound/review`],
   ['anpr-gate-cameras', `${A}/cameras`], ['anpr-vehicles', `${A}/vehicles`], ['anpr-vehicle-new', `${A}/vehicles/new`], ['anpr-vehicle-detail', `${A}/vehicles/detail`],
   ['anpr-drivers', `${A}/drivers`], ['anpr-driver-new', `${A}/drivers/new`], ['anpr-driver-detail', `${A}/drivers/detail`],
-  ['anpr-security', `${A}/security`], ['anpr-reports', `${A}/reports`], ['anpr-audit', `${A}/audit`], ['anpr-users', `${A}/users`], ['anpr-transaction', `${A}/transaction`], ['anpr-settings', `${A}/settings`],
+  ['anpr-security', `${A}/security`], ['anpr-reports', `${A}/reports`], ['anpr-audit', `${A}/audit`], ['anpr-users', `${A}/users`], ['anpr-transactions', `${A}/transactions`], ['anpr-transaction', `${A}/transaction`], ['anpr-settings', `${A}/settings`],
 ]
 export const USER = [['user-home', '/'], ['user-plant-overview-shared', C], ['user-anpr-dashboard-shared', `${A}/dashboard`], ['user-anpr-reports-shared', `${A}/reports`], ['user-access-denied', `${C}/live`], ['user-request-access', '/site/hosur']]
-export const MOBILE = ['home', 'plant-overview', 'command-deck', 'control-room-cameras', 'anpr-dashboard']
+export const MOBILE = ['home', 'plant-overview', 'control-room-cameras', 'anpr-dashboard']

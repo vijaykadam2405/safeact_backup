@@ -1,0 +1,139 @@
+.sa-page {
+  display: grid;
+  gap: 16px;
+  max-width: 1040px;
+}
+
+.sa-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.sa-form {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.sa-row-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 0.9fr);
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 820px) {
+  .sa-row-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sa-field {
+  display: grid;
+  gap: 6px;
+}
+
+.sa-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.sa-form select,
+.sa-form input[type='datetime-local'],
+.sa-form input[type='text'] {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 9px 11px;
+}
+
+.sa-rbac-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.45;
+}
+
+.sa-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sa-actions-row .btn,
+.sa-inline-actions .btn,
+.sa-request-box .btn,
+.access-message .btn {
+  width: fit-content;
+}
+
+.sa-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sa-request-box {
+  margin-top: 18px;
+  max-width: 600px;
+  padding: 20px 22px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+
+.sa-request-box h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.sa-request-box p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.sa-other-plants {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.sa-other-plant-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  text-decoration: none;
+  color: var(--ink);
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.sa-other-plant-card:hover {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.sa-other-plant-card strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.sa-other-plant-card small {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}

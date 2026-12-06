@@ -1,7 +1,8 @@
 .anpr-module { color:var(--ink); font-family:var(--font-body); min-width:0; }
 .anpr-module *, .anpr-module *::before, .anpr-module *::after { border-style:solid; border-width:0; --tw-ring-offset-shadow:0 0 #0000; --tw-ring-shadow:0 0 #0000; --tw-shadow:0 0 #0000; --tw-ring-offset-width:0px; --tw-ring-offset-color:var(--surface); --tw-ring-color:var(--accent); }
-.anpr-module .anpr-module-heading { margin-top:16px; }
-.anpr-tabs { display:flex; flex-wrap:wrap; gap:0; border-bottom:1px solid var(--line); margin-bottom:24px; }
+.stage:has(> .anpr-module) { padding-top:10px; gap:0; }
+.anpr-module .anpr-module-heading { margin-top:0; margin-bottom:8px; }
+.anpr-tabs { display:flex; flex-wrap:wrap; gap:0; border-bottom:1px solid var(--line); margin-bottom:14px; }
 .anpr-tab { padding:10px 14px; color:var(--ink-2); text-decoration:none; border-bottom:2px solid transparent; font-size:12px; font-weight:500; }
 .anpr-tab:hover { color:var(--accent); background:var(--surface-2); }.anpr-tab.active { color:var(--accent); border-bottom-color:var(--accent); background:var(--accent-wash); }
 .anpr-module .bg-white { background:var(--surface); }.anpr-module [class~="shadow-2xl"] { box-shadow:0 18px 70px #0005; }

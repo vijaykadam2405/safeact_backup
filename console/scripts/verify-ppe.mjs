@@ -80,6 +80,14 @@ try {
     gear: { ...missing.gear, safety_shoes: "unknown" },
   };
   const metric = ppe.summarize([full, unknown, missing, partial], requirements);
+  const outcomes = ppe.countOutcomes([full, unknown, missing, partial], requirements);
+  check(outcomes.met === 1 && outcomes.exception === 2 && outcomes.unknown === 1,
+    "Pie chart counts each observation once even if missing PPE and visibility gaps overlap");
+  const lastBucket = ppe.trend([full], requirements, "shift").at(-1);
+  check(lastBucket.met === 1, "The trend includes observations at the end of the snapshot");
+  const { validatePpeCapture } = await server.ssrLoadModule("/src/features/ppe/evidence.ts");
+  check(!validatePpeCapture({ type: "image/jpeg", size: 10 }) && !validatePpeCapture({ type: "video/mp4", size: 10 }), "Photo and clip formats can be attached");
+  check(validatePpeCapture({ type: "image/svg+xml", size: 10 }) && validatePpeCapture({ type: "video/mp4", size: 51 * 1024 * 1024 }), "Unsupported and oversized files are rejected");
   check(
     metric.assessable === 2 && metric.met === 1 && metric.adherence === 50,
     "Adherence uses fully assessable required-item observations only",

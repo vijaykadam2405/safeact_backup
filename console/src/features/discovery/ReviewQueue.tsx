@@ -213,7 +213,8 @@ export function ReviewQueue() {
       </div>
     )
   }
-  if (!run || !item) return <div className="rv-empty"><p>Loading proposals…</p></div>
+  if (!run) return <div className="rv-empty" role="status"><p>Loading proposals…</p></div>
+  if (!item) return <div className="rv-empty"><h1>No proposals to review</h1><p>This review run contains no frames.</p></div>
 
   const done = Object.keys(verdicts).length
   const total = queue.length
@@ -226,7 +227,7 @@ export function ReviewQueue() {
 
   return (
     <div className="review">
-      <header className="rv-head">
+      <header className="rv-head workspace-heading">
         <div>
           <h1>Review: {label}</h1>
           <p>

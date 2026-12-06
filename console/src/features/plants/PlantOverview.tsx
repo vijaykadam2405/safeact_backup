@@ -1,485 +1,403 @@
-import { lazy, Suspense, useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { useSharePolicies } from '@/hooks/data'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { useAssignments, useCameras, useModelDefinitions, useSharePolicies } from '@/hooks/data'
 import { PLANT_SCOPES, recipientScopes } from '@/domain/sharing'
+import { modelIdOf } from '@/features/home/atlasData'
 import { useConsole } from '@/state/console'
 import { useSession } from '@/auth/SessionProvider'
-import { EVIDENCE, EVENT_CATEGORIES } from '@/registry/fleet'
-import { APPLIANCES } from '@/registry'
+import { RESOLVED_MODULES } from '@/registry'
+import { EVIDENCE } from '@/registry/fleet'
 import { Panel, Tag } from '@/components/primitives'
-import { CATEGORY_COLORS } from './widgets'
+import { InfoTooltip } from '@/components/InfoTooltip'
+import './plantOverview.css'
 
 const AnalyticsDashboard = lazy(() => import('./AnalyticsDashboard'))
 
-const RATES = [1, 2, 5]
+type EventFilter = 'all' | 'critical' | 'warning' | 'info'
 
-type SeverityFilter = 'all' | 'active' | 'critical' | 'warning' | 'info'
+const READINESS_TAG: Record<string, { label: string; kind: string }> = {
+  ready: { label: 'Live', kind: 'ready' },
+  live: { label: 'Live', kind: 'ready' },
+  partial: { label: 'Pilot', kind: 'partial' },
+  demo: { label: 'Pilot', kind: 'partial' },
+  planned: { label: 'Planned', kind: 'planned' },
+}
 
 export function PlantOverview() {
-  const { plant, siteId, cameras, events, appliance, setApplianceId, liveFps, setLiveFps, load } = useConsole()
+  const { plant, siteId, cameras, events, appliance, liveFps, enabled, assignment, load } = useConsole()
   const { can, isAdmin, session } = useSession()
+  const registeredCameras = useCameras(siteId)
+  const assignments = useAssignments(siteId)
+  const definitions = useModelDefinitions()
   const policies = useSharePolicies(siteId)
-  const [filter, setFilter] = useState<SeverityFilter>('all')
-  const [appliedNotice, setAppliedNotice] = useState(false)
+  const [eventFilter, setEventFilter] = useState<EventFilter>('all')
+
+  const cameraStats = useMemo(() => {
+    const list = registeredCameras.data ?? []
+    let online = 0
+    let degraded = 0
+    let offline = 0
+    let disabled = 0
+    let calibrated = 0
+    const defs = definitions.data ?? []
+    const assignList = assignments.data ?? []
+    const primaryModuleOf = (def: (typeof defs)[number]) =>
+      def.moduleIds.find(id => RESOLVED_MODULES.some(m => m.id === id)) ?? def.moduleIds[0]
+    const defModuleMap = new Map(defs.map(d => [d.id, primaryModuleOf(d)]))
+
+    const modelsByCam = new Map<string, Set<string>>()
+    const modulesByCam = new Map<string, Set<string>>()
+    for (const a of assignList) {
+      const mId = modelIdOf(siteId, a.instanceId)
+      const mSet = modelsByCam.get(a.cameraId) ?? new Set<string>()
+      mSet.add(mId)
+      modelsByCam.set(a.cameraId, mSet)
+
+      const modId = defModuleMap.get(mId) ?? a.moduleId
+      if (modId) {
+        const modSet = modulesByCam.get(a.cameraId) ?? new Set<string>()
+        modSet.add(RESOLVED_MODULES.find(m => m.id === modId)?.name ?? modId)
+        modulesByCam.set(a.cameraId, modSet)
+      }
+    }
+
+    const zoneMap = new Map<string, { total: number; online: number; models: Set<string>; modules: Set<string> }>()
+    for (const cam of list) {
+      if (cam.status === 'online') online++
+      else if (cam.status === 'degraded') degraded++
+      else if (cam.status === 'offline') offline++
+      else disabled++
+      if (cam.mmPerPx) calibrated++
+
+      const z = zoneMap.get(cam.zone) ?? { total: 0, online: 0, models: new Set<string>(), modules: new Set<string>() }
+      z.total++
+      if (cam.status === 'online') z.online++
+      for (const mId of modelsByCam.get(cam.id) ?? []) z.models.add(mId)
+      for (const modName of modulesByCam.get(cam.id) ?? []) z.modules.add(modName)
+      zoneMap.set(cam.zone, z)
+    }
+
+    return {
+      total: list.length || cameras.length,
+      online,
+      degraded,
+      offline,
+      disabled,
+      calibrated,
+      zones: [...zoneMap.entries()]
+        .map(([zone, info]) => ({
+          zone,
+          total: info.total,
+          online: info.online,
+          modelCount: info.models.size,
+          modules: [...info.modules],
+        }))
+        .sort((a, b) => b.total - a.total || a.zone.localeCompare(b.zone)),
+    }
+  }, [registeredCameras.data, assignments.data, definitions.data, cameras.length, siteId])
+
+  const moduleCoverage = useMemo(() => {
+    const defs = definitions.data ?? []
+    const assignList = assignments.data ?? []
+    const primaryModuleOf = (def: (typeof defs)[number]) =>
+      def.moduleIds.find(id => RESOLVED_MODULES.some(m => m.id === id)) ?? def.moduleIds[0]
+
+    const camsByModel = new Map<string, Set<string>>()
+    for (const a of assignList) {
+      const mId = modelIdOf(siteId, a.instanceId)
+      const set = camsByModel.get(mId) ?? new Set<string>()
+      set.add(a.cameraId)
+      camsByModel.set(mId, set)
+    }
+
+    return RESOLVED_MODULES.map(mod => {
+      const modDefs = defs.filter(d => primaryModuleOf(d) === mod.id)
+      const modCams = new Set(assignment[mod.id] ?? [])
+      const modFlags = enabled[mod.id] ?? {}
+      const checksOn = mod.capabilities.filter(c => c.availability === 'available' && modFlags[c.id]).length
+      const activeSubmodels = modDefs
+        .map(def => ({ id: def.id, name: def.name, camerasCount: camsByModel.get(def.id)?.size ?? 0 }))
+        .filter(s => s.camerasCount > 0)
+      return {
+        module: mod,
+        cameraCount: modCams.size,
+        checksOn,
+        checksAvailable: mod.counts.available,
+        totalSubmodels: modDefs.length,
+        activeSubmodels,
+      }
+    })
+  }, [definitions.data, assignments.data, assignment, enabled, siteId])
+
+  const eventSeverity = (event: (typeof events)[number]): 'critical' | 'warning' | 'info' => {
+    const detail = event.detail.toLowerCase()
+    if (event.severity === 'critical' || detail.includes('critical')) return 'critical'
+    if (event.severity === 'warning' || detail.includes('warning')) return 'warning'
+    return 'info'
+  }
+
+  const evidenceById = useMemo(
+    () => new Map(EVIDENCE.filter(item => item.siteId === siteId).map(item => [item.id, item])),
+    [siteId],
+  )
+  const filteredEvents = useMemo(
+    () => events.filter(event => (eventFilter === 'all' ? true : eventSeverity(event) === eventFilter)),
+    [events, eventFilter],
+  )
 
   if (!plant) return null
-  const admin = isAdmin(siteId), analytics = can(siteId, 'analytics.view')
-  const evidence = useMemo(() => EVIDENCE.filter(item => item.siteId === siteId), [siteId])
+  const admin = isAdmin(siteId)
+  const analytics = can(siteId, 'analytics.view')
 
-  // Complete analysis for all 12 categories
-  const allCategories = useMemo(() => {
-    return EVENT_CATEGORIES.map(category => {
-      const matching = evidence.filter(item => item.categoryId === category.id)
-      return {
-        ...category,
-        count: matching.length,
-        color: CATEGORY_COLORS[category.id] ?? '#2563eb',
-      }
-    }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-  }, [evidence])
-
-  const totalEvents = evidence.length
-  const criticalCount = evidence.filter(item => item.severity === 'critical').length
-  const warningCount = evidence.filter(item => item.severity === 'warning').length
-  const infoCount = evidence.filter(item => item.severity === 'info').length
-  const activeCount = allCategories.filter(c => c.count > 0).length
-  const maxCount = Math.max(1, ...allCategories.map(c => c.count))
-
-  const filteredCategories = useMemo(() => {
-    return allCategories.filter(category => {
-      if (filter === 'active') return category.count > 0
-      if (filter === 'critical') return category.severity === 'critical'
-      if (filter === 'warning') return category.severity === 'warning'
-      if (filter === 'info') return category.severity === 'info'
-      return true
-    })
-  }, [allCategories, filter])
-
-  const handleApply = () => {
-    setAppliedNotice(true)
-    setTimeout(() => setAppliedNotice(false), 3000)
-  }
-
-  const handleExport = () => {
-    const manifest = {
-      plant: plant?.city,
-      siteId,
-      appliance: {
-        id: appliance.id,
-        name: appliance.name,
-        host: appliance.host,
-        shardAbove: appliance.shardAbove,
-        linkMbps: appliance.linkMbps,
-      },
-      liveFps,
-      budget: {
-        inferencePct: load.gpuPct,
-        ingestMbps: load.ingestMbps,
-        armedCamerasCount: load.armedCameras.length,
-        headroomCameras: load.headroomCameras,
-        bitratePerCameraMbps: 3.81,
-      },
-      cameras: cameras.map(c => ({
-        id: c.id,
-        name: c.name,
-        zone: c.zone,
-        ingestMbps: c.ingestMbps,
-        mmPerPx: c.mmPerPx,
-      })),
-      exportedAt: new Date().toISOString(),
-    }
-    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${siteId}-camera-manifest.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  // Recipients with a share see exactly its scopes. A legacy grant with no share record keeps the original summary.
-  const shared = admin || !session ? null : recipientScopes(policies.data ?? [], session.userId)
+  const shared =
+    admin || !session
+      ? null
+      : recipientScopes(policies.data ?? [], session.userId)
   const scoped = !admin && Boolean(shared?.scopes.length)
+  const canSee = (scope: (typeof PLANT_SCOPES)[number]) =>
+    admin || !scoped || Boolean(shared?.scopes.includes(scope))
+
+  const deployedSubModels = moduleCoverage.reduce((sum, item) => sum + item.activeSubmodels.length, 0)
+  const activeModules = moduleCoverage.filter(item => item.cameraCount > 0 || item.checksOn > 0).length
+  const confirmedEvents = events.filter(event => event.verdict.toLowerCase().includes('confirmed')).length
 
   return (
-    <>
-      {/* Plant Header */}
-      <div className="shead" style={{ marginBottom: '16px' }}>
-        <div className="ttl">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
-            <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 700, fontFamily: 'var(--font-display)' }}>
-              {plant.city} Plant Overview
-            </h1>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '2px 8px',
-                borderRadius: '999px',
-                fontSize: '11px',
-                fontWeight: 600,
-                background: plant.status === 'online' ? 'var(--ok-wash)' : 'var(--warn-wash)',
-                color: plant.status === 'online' ? 'var(--ok)' : 'var(--warn)',
-                border: `1px solid ${plant.status === 'online' ? 'var(--ok)' : 'var(--warn)'}`,
-              }}
-            >
-              <span
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: plant.status === 'online' ? 'var(--ok)' : 'var(--warn)',
-                }}
-              />
+    <div className="po-page">
+      {/* Standalone Plant Overview Header (zero redirects) */}
+      <header className="po-heading">
+        <div className="po-heading-main">
+          <div className="title-with-info">
+            <h1>{plant.city} Plant Overview</h1>
+            <InfoTooltip
+              title={`${plant.city} Plant Overview`}
+              description="Self-contained operational overview of plant behaviour, detection trends, category share, zone readiness, active AI modules, and recent floor activity."
+            />
+          </div>
+          <div className="po-meta">
+            <span className={`po-status-pill ${plant.status}`}>
+              <i aria-hidden="true" />
               {plant.status.toUpperCase()}
             </span>
-            <span style={{ fontSize: '11px', color: 'var(--ink-3)', fontWeight: 500 }}>
-              {plant.state} · Shift {plant.shift} · {plant.appliance}
-            </span>
+            <span>{plant.state}</span>
+            <span>Shift {plant.shift}</span>
+            <span className="num">{appliance.name} · {liveFps} fps</span>
           </div>
-          <p style={{ margin: 0, fontSize: '12px', color: 'var(--ink-2)' }}>
-            {admin
-              ? 'Multi-camera computer vision telemetry, edge appliance health and category-wise incident analysis.'
-              : 'Insights explicitly shared with your account by this plant’s administrator.'}
-          </p>
         </div>
-      </div>
+      </header>
 
-      {/* Requirement 1: Smaller, Sleeker Stat Boxes */}
-      {analytics && !scoped && (
-        <>
-          <div className="overview-stats">
-            <article className="overview-card">
-              <span>Installed Cameras</span>
-              <strong className="num">{plant.cameras}</strong>
-              <div className="sub">CCTV streams</div>
-            </article>
-
-            <article className="overview-card">
-              <span>Cameras Armed</span>
-              <strong className="num">{plant.camerasArmed}</strong>
-              <div className="sub">Live AI inference</div>
-            </article>
-
-            <article className={`overview-card ${plant.openAlarms > 0 ? 'tone-warn' : 'tone-ok'}`}>
-              <span>Open Alarms</span>
-              <strong className="num">{plant.openAlarms}</strong>
-              <div className="sub">{plant.openAlarms > 0 ? 'Active unresolved' : 'All clear'}</div>
-            </article>
-
-            <article className={`overview-card ${plant.criticalAlarms > 0 ? 'tone-crit' : 'tone-ok'}`}>
-              <span>Critical Alarms</span>
-              <strong className="num">{plant.criticalAlarms}</strong>
-              <div className="sub">{plant.criticalAlarms > 0 ? 'Immediate review' : 'No escalations'}</div>
-            </article>
-          </div>
-
-          {/* Grid 2: Events by Category Analysis & Plant Information */}
-          <div className="grid2" style={{ marginBottom: '18px' }}>
-            {/* Column 1: Events by Category - ALL Categories Analysis with Distinct Colors */}
-            <Panel title="Events by Category Analysis" hint={`${allCategories.length} categories monitored · ${totalEvents} events`}>
-              <div className="cat-analysis">
-                {/* Summary Telemetry Bar */}
-                <div className="cat-summary-bar">
-                  <div className="cat-summary-stat">
-                    <span>Total Events:</span> <strong className="num">{totalEvents}</strong>
-                  </div>
-                  <div className="cat-summary-stat" style={{ color: 'var(--crit)' }}>
-                    <span>Critical:</span> <strong className="num">{criticalCount}</strong>
-                  </div>
-                  <div className="cat-summary-stat" style={{ color: 'var(--warn)' }}>
-                    <span>Warnings:</span> <strong className="num">{warningCount}</strong>
-                  </div>
-                  <div className="cat-summary-stat" style={{ color: 'var(--accent)' }}>
-                    <span>Info:</span> <strong className="num">{infoCount}</strong>
-                  </div>
-                  <div className="cat-summary-stat" style={{ color: 'var(--ok)' }}>
-                    <span>Active:</span> <strong>{activeCount}/{allCategories.length}</strong>
-                  </div>
-                </div>
-
-                {/* Filter Tabs */}
-                <div className="cat-filter-tabs">
-                  <button
-                    type="button"
-                    className={`cat-filter-tab ${filter === 'all' ? 'active' : ''}`}
-                    onClick={() => setFilter('all')}
-                  >
-                    All ({allCategories.length})
-                  </button>
-                  <button
-                    type="button"
-                    className={`cat-filter-tab ${filter === 'active' ? 'active' : ''}`}
-                    onClick={() => setFilter('active')}
-                  >
-                    Active ({activeCount})
-                  </button>
-                  <button
-                    type="button"
-                    className={`cat-filter-tab ${filter === 'critical' ? 'active' : ''}`}
-                    onClick={() => setFilter('critical')}
-                  >
-                    Critical ({allCategories.filter(c => c.severity === 'critical').length})
-                  </button>
-                  <button
-                    type="button"
-                    className={`cat-filter-tab ${filter === 'warning' ? 'active' : ''}`}
-                    onClick={() => setFilter('warning')}
-                  >
-                    Warning ({allCategories.filter(c => c.severity === 'warning').length})
-                  </button>
-                  <button
-                    type="button"
-                    className={`cat-filter-tab ${filter === 'info' ? 'active' : ''}`}
-                    onClick={() => setFilter('info')}
-                  >
-                    Info ({allCategories.filter(c => c.severity === 'info').length})
-                  </button>
-                </div>
-
-                {/* Categories List */}
-                <div className="cat-items-list">
-                  {filteredCategories.length ? (
-                    filteredCategories.map(category => {
-                      const pct = totalEvents > 0 ? ((category.count / totalEvents) * 100).toFixed(0) : '0'
-                      return (
-                        <div className="cat-item-row" key={category.id}>
-                          <span className="cat-color-dot" style={{ background: category.color }} />
-                          <div className="cat-details">
-                            <div className="cat-header-line">
-                              <span className="cat-title">{category.name}</span>
-                              <span className={`cat-badge ${category.severity}`}>{category.severity}</span>
-                              {admin && category.count > 0 && (
-                                <Link
-                                  to={`/site/${siteId}/evidence?category=${category.id}`}
-                                  style={{ fontSize: '10.5px', color: 'var(--accent)', textDecoration: 'none', marginLeft: 'auto' }}
-                                >
-                                  Clips →
-                                </Link>
-                              )}
-                            </div>
-                            <div className="cat-desc">{category.description}</div>
-                            <div className="cat-track-wrap">
-                              <div className="cat-track-bar">
-                                <div
-                                  className="cat-track-fill"
-                                  style={{
-                                    width: `${category.count ? Math.max(8, (category.count / maxCount) * 100) : 0}%`,
-                                    background: category.color,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                          <div className="cat-right-col">
-                            <span className="cat-count-val">{category.count}</span>
-                            <span className="cat-count-pct">{pct}%</span>
-                          </div>
-                        </div>
-                      )
-                    })
-                  ) : (
-                    <p className="empty" style={{ margin: '12px 0', fontSize: '12px' }}>
-                      No categories match the selected filter.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </Panel>
-
-            {/* Column 2: Complete Plant Information & Appliance Budget (from user screenshot) */}
-            <Panel title="Plant Information" hint="appliance, frame rate & continuous budget">
-              <div className="plant-info-panel">
-                {/* PLANT HEADER */}
-                <div className="info-block">
-                  <div className="info-subhead">PLANT</div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                    <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, fontFamily: 'var(--font-display)', color: 'var(--ink)' }}>
-                      {plant.city}
-                    </h3>
-                    <span style={{ fontFamily: 'var(--font-data)', fontSize: '12px', color: 'var(--ink-2)' }}>
-                      precast · {plant.cameras} cameras
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginTop: '6px' }}>
-                    <Tag kind={plant.status === 'online' ? 'available' : plant.status === 'degraded' ? 'degraded' : 'unbuilt'}>
-                      {plant.status}
-                    </Tag>
-                    <span style={{ fontSize: '11px', color: 'var(--ink-3)' }}>
-                      {plant.city}, {plant.state} · Shift {plant.shift} · GPU load: {plant.gpuPct}%
-                    </span>
-                  </div>
-                </div>
-
-                {/* APPLIANCE */}
-                <div className="info-block">
-                  <div className="info-subhead">APPLIANCE</div>
-                  <div className="seg" style={{ marginBottom: '8px' }}>
-                    {APPLIANCES.map(a => (
-                      <button
-                        key={a.id}
-                        type="button"
-                        className={a.id === appliance.id ? 'on' : ''}
-                        onClick={() => admin && setApplianceId(a.id)}
-                        style={{ fontWeight: a.id === appliance.id ? 700 : 500 }}
-                      >
-                        {a.name.replace('DGX ', '').replace('3x RTX 4500 ', '3x ')}
-                      </button>
-                    ))}
-                  </div>
-                  <dl className="info-kv-list">
-                    <div className="kv">
-                      <dt>Host</dt>
-                      <dd style={{ fontFamily: 'var(--font-data)', fontWeight: 600 }}>{appliance.host}</dd>
-                    </div>
-                    <div className="kv">
-                      <dt>Shard above</dt>
-                      <dd style={{ fontFamily: 'var(--font-data)', fontWeight: 600 }}>{appliance.shardAbove} streams</dd>
-                    </div>
-                  </dl>
-                </div>
-
-                {/* LIVE FRAME RATE */}
-                <div className="info-block">
-                  <div className="info-subhead">LIVE FRAME RATE</div>
-                  <div className="seg" style={{ marginBottom: '8px' }}>
-                    {RATES.map(f => (
-                      <button
-                        key={f}
-                        type="button"
-                        className={f === liveFps ? 'on' : ''}
-                        onClick={() => admin && setLiveFps(f)}
-                        style={{ fontWeight: f === liveFps ? 700 : 500 }}
-                      >
-                        {f} fps
-                      </button>
-                    ))}
-                  </div>
-                  <div className="note" style={{ fontSize: '11.5px', lineHeight: 1.5, borderLeft: '2px solid var(--accent)' }}>
-                    Pass 2 re-scores only the clips pass 1 flags, at 6–9 fps. It is event-driven, so it is not part of this continuous budget.
-                  </div>
-                </div>
-
-                {/* BUDGET */}
-                <div className="info-block">
-                  <div className="info-subhead">BUDGET</div>
-                  <div className="stack" style={{ gap: '9px' }}>
-                    <div className="loadrow">
-                      <span>Inference</span>
-                      <span className="num" style={{ fontWeight: 700 }}>{load.gpuPct.toFixed(1)}%</span>
-                      <span className="bar2">
-                        <i style={{ width: `${Math.min(100, load.gpuPct)}%`, background: load.overBudget ? 'var(--crit)' : 'var(--accent)' }} />
-                      </span>
-                    </div>
-                    <div className="loadrow">
-                      <span>Ingest of {appliance.linkMbps / 1000} Gbps</span>
-                      <span className="num" style={{ fontWeight: 700 }}>{((load.ingestMbps / appliance.linkMbps) * 100).toFixed(1)}%</span>
-                      <span className="bar2">
-                        <i style={{ width: `${Math.min(100, load.ingestPctOfLink)}%` }} />
-                      </span>
-                    </div>
-                  </div>
-
-                  <dl className="info-kv-list" style={{ marginTop: '10px' }}>
-                    <div className="kv">
-                      <dt>Cameras armed</dt>
-                      <dd style={{ fontFamily: 'var(--font-data)', fontWeight: 600 }}>{load.armedCameras.length}</dd>
-                    </div>
-                    <div className="kv">
-                      <dt>Headroom</dt>
-                      <dd style={{ fontFamily: 'var(--font-data)', fontWeight: 600, color: load.overBudget ? 'var(--crit)' : 'var(--ok)' }}>
-                        {load.overBudget ? 'over' : `+${load.headroomCameras} cams`}
-                      </dd>
-                    </div>
-                    <div className="kv">
-                      <dt>Per camera</dt>
-                      <dd style={{ fontFamily: 'var(--font-data)', fontWeight: 600 }}>3.81 Mbps</dd>
-                    </div>
-                  </dl>
-
-                  {load.overBudget && (
-                    <div className="note crit" style={{ marginTop: '10px' }}>
-                      Over budget on inference. Drop the frame rate, or move cameras to the other appliance.
-                    </div>
-                  )}
-                  {load.needsSharding && (
-                    <div className="note warn" style={{ marginTop: '10px' }}>
-                      Above {appliance.shardAbove} streams a single pipeline stops flowing buffers. Shard across processes rather than pushing one further.
-                    </div>
-                  )}
-                </div>
-
-                {/* ACTIONS */}
-                {admin && (
-                  <div className="info-actions">
-                    {appliedNotice && (
-                      <div className="note" style={{ background: 'var(--ok-wash)', borderLeftColor: 'var(--ok)', color: 'var(--ok)', fontSize: '11px', padding: '6px 10px' }}>
-                        ✓ Configuration applied to {plant.city}.
-                      </div>
-                    )}
-                    <button className="btn" type="button" onClick={handleApply}>
-                      Apply to plant
-                    </button>
-                    <button className="btn ghost" type="button" onClick={handleExport}>
-                      Export camera manifest
-                    </button>
-                  </div>
-                )}
-              </div>
-            </Panel>
-          </div>
-        </>
-      )}
-
-      {/* Analytics Dashboard with Color-Coded Graphs & Pie Charts */}
+      {/* Behaviour Analysis + KPIs + Trend Graph + Pie Chart + Bar Graphs */}
       {analytics && (admin || !policies.loading) && (
-        <Suspense fallback={<p className="note" role="status">Loading analytics…</p>}>
+        <Suspense
+          fallback={
+            <p className="note" role="status">
+              Loading plant overview…
+            </p>
+          }
+        >
           <AnalyticsDashboard
             siteId={siteId}
             admin={admin}
             scopes={scoped ? shared!.scopes : PLANT_SCOPES}
             cameraIds={scoped ? shared!.cameraIds : undefined}
             expiresAt={scoped ? shared!.expiresAt : undefined}
+            summary={{
+              cameraOnline: cameraStats.online,
+              cameraTotal: cameraStats.total,
+              cameraDegraded: cameraStats.degraded,
+              cameraOffline: cameraStats.offline,
+              activeModules,
+              totalModules: RESOLVED_MODULES.length,
+              deployedSubModels,
+              gpuPct: load.gpuPct,
+              applianceName: appliance.name,
+              overBudget: load.overBudget,
+              confirmedEvents,
+              totalEvents: events.length,
+            }}
           />
         </Suspense>
       )}
 
-      {/* Recent Plant Activity Feed */}
-      {admin && (
-        <Panel title="Recent Plant Activity" hint={`${events.length} sample events`}>
-          <div className="feed">
-            {events.map(event => (
-              <div className="ev" key={event.id} style={{ padding: '8px 12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                  <span
-                    className={`sev ${event.detail.toLowerCase().includes('critical') ? 'critical' : event.detail.toLowerCase().includes('warning') ? 'warning' : 'info'}`}
-                    style={{ height: '24px', width: '3px' }}
-                  />
-                  <div>
-                    <strong style={{ fontSize: '12px', fontWeight: 600 }}>{event.headline}</strong>
-                    <p style={{ fontSize: '11px', color: 'var(--ink-3)', margin: 0 }}>
-                      <span className="num" style={{ fontWeight: 500 }}>{event.time}</span> · {event.detail}
-                    </p>
-                  </div>
+      {/* Whole-Plant Floor Coverage: Zone Readiness + AI Modules & Sub-models */}
+      {(canSee('camera.summary') || canSee('model.summary')) && (
+        <div className="po-detail-grid">
+          {canSee('camera.summary') && (
+            <Panel
+              title="Zone & camera readiness"
+              hint={`${cameraStats.total} cameras across ${cameraStats.zones.length} zones`}
+            >
+              <div className="po-panel-body">
+                <div className="po-health-chips">
+                  <span className="po-health-chip"><i style={{ background: 'var(--ok)' }} /> Online <strong>{cameraStats.online}</strong></span>
+                  <span className="po-health-chip"><i style={{ background: 'var(--warn)' }} /> Degraded <strong>{cameraStats.degraded}</strong></span>
+                  <span className="po-health-chip"><i style={{ background: 'var(--crit)' }} /> Offline <strong>{cameraStats.offline}</strong></span>
+                  <span className="po-health-chip"><i style={{ background: 'var(--ink-3)' }} /> Disabled <strong>{cameraStats.disabled}</strong></span>
+                  <span className="po-health-chip"><i style={{ background: 'var(--accent)' }} /> Calibrated <strong>{cameraStats.calibrated}</strong></span>
                 </div>
-                <Link
-                  className="btn ghost"
-                  to={`/site/${siteId}/evidence`}
-                  style={{ fontSize: '11px', padding: '3px 8px', textDecoration: 'none' }}
-                >
-                  Evidence →
-                </Link>
+
+                {cameraStats.zones.length ? (
+                  <div className="tblwrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Zone</th>
+                          <th>Cameras</th>
+                          <th>Online</th>
+                          <th>Active AI modules</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cameraStats.zones.map(row => (
+                          <tr key={row.zone}>
+                            <td><strong>{row.zone}</strong></td>
+                            <td className="num">{row.total}</td>
+                            <td className="num">{row.online}</td>
+                            <td>
+                              {row.modules.length ? (
+                                <div className="po-mini-tags">
+                                  {row.modules.map(name => (
+                                    <span className="po-mini-tag active" key={name}>{name}</span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="po-mini-tag">Monitoring paused</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="empty">No camera zone data recorded for {plant.city} yet.</p>
+                )}
               </div>
-            ))}
-          </div>
-          {cameras.length === 0 && (
-            <p className="note">
-              The plant summary is retained. No cameras are registered for this plant. Add one in the Control room.
-            </p>
+            </Panel>
+          )}
+
+          {canSee('model.summary') && (
+            <Panel
+              title="Detection modules & active sub-models"
+              hint={`${deployedSubModels} sub-models running`}
+            >
+              <div className="tblwrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Module</th>
+                      <th>Status</th>
+                      <th>Cameras</th>
+                      <th>Checks</th>
+                      <th>Running sub-models</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {moduleCoverage.map(({ module, cameraCount, checksOn, checksAvailable, activeSubmodels }) => {
+                      const badge = READINESS_TAG[module.readiness] ?? { label: module.readiness, kind: 'planned' }
+                      return (
+                        <tr key={module.id}>
+                          <td><strong>{module.name}</strong></td>
+                          <td><Tag kind={badge.kind}>{badge.label}</Tag></td>
+                          <td className="num">{cameraCount}</td>
+                          <td className="num">{checksOn}/{checksAvailable}</td>
+                          <td>
+                            {activeSubmodels.length ? (
+                              <div className="po-mini-tags">
+                                {activeSubmodels.map(sub => (
+                                  <span className="po-mini-tag active" key={sub.id}>
+                                    {sub.name} ({sub.camerasCount})
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="po-mini-tag">Not assigned</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+        </div>
+      )}
+
+      {/* Self-Contained Incident & Floor Activity Log (with in-page severity filter) */}
+      {(canSee('alerts.stats') || canSee('plant.summary')) && (
+        <Panel
+          title="Plant incident & activity log"
+          hint={`${filteredEvents.length} of ${events.length} events`}
+        >
+          {events.length > 0 && (
+            <div className="po-events-head">
+              <div className="po-sev-tabs" role="tablist" aria-label="Filter plant events by severity">
+                {(
+                  [
+                    ['all', `All (${events.length})`],
+                    ['critical', `Critical (${events.filter(e => eventSeverity(e) === 'critical').length})`],
+                    ['warning', `Warning (${events.filter(e => eventSeverity(e) === 'warning').length})`],
+                    ['info', `Info (${events.filter(e => eventSeverity(e) === 'info').length})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={eventFilter === key}
+                    onClick={() => setEventFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {filteredEvents.length ? (
+            <div className="tblwrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Severity</th>
+                    <th>Camera / Location</th>
+                    <th>Event</th>
+                    <th>Verdict</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredEvents.map(event => {
+                    const sev = eventSeverity(event)
+                    const clip = evidenceById.get(event.id)
+                    const location = clip
+                      ? `${clip.cameraRef} · ${clip.cameraName}`
+                      : RESOLVED_MODULES.find(m => m.id === event.moduleId)?.name ?? event.moduleId
+                    return (
+                      <tr key={event.id}>
+                        <td className="num">{event.time}</td>
+                        <td>
+                          <span className={`sev ${sev}`} style={{ display: 'inline-block', marginRight: 6, verticalAlign: 'middle' }} />
+                          <span style={{ textTransform: 'capitalize' }}>{sev}</span>
+                        </td>
+                        <td>{location}</td>
+                        <td>
+                          <strong>{event.headline}</strong>
+                          <br />
+                          <small>{event.detail}</small>
+                        </td>
+                        <td><span className="po-verdict-pill">{event.verdict}</span></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="empty">No plant events match the selected filter.</p>
           )}
         </Panel>
       )}
-    </>
+    </div>
   )
 }

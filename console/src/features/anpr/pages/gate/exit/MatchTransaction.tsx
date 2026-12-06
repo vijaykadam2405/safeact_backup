@@ -38,7 +38,7 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
   async function attachImage() {
     const file = await pickFile();
     if (!file) return;
-    if (!file.type.startsWith('image/')) { notify('Choose an image for plate evidence.'); return; }
+    if (!file.type.startsWith('image/')) { notify('Choose an image for plate evidence.', 'warning'); return; }
     setImageUrl(URL.createObjectURL(file));
     setPhase('found');
     notify('Plate image attached locally. Recognition results remain demo data.');

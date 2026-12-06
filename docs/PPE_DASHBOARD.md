@@ -17,7 +17,7 @@ The use of visibility gaps, an assessable-event denominator, and explicit camera
 
 ## Sections
 
-- **Safety overview:** observed PPE adherence, person-event volume, open PPE exceptions, visibility gaps and unresolved critical hazard signals. A worker illustration groups equipment checks by body area. The priority queue, shift trend and work-area comparison support investigation.
+- **Safety overview:** observed PPE adherence, person-events, open PPE exceptions, visibility gaps and critical hazard signals. The trend and outcome doughnut use the selected window and scope. The dashboard ranks work areas by open PPE cases and identifies coverage gaps.
 - **Exceptions & response:** search, observation type, priority and status filters; ten-row pagination; a detail dialog with raw equipment observations, corrective-action notes and chronological local review history. Acknowledging a case does not resolve it. Resolve/false-positive actions require a note.
 - **Zones & requirements:** required-item matrix and assessment-reference history. Changes are applied only on Save; Cancel discards the draft. Requirements are examples awaiting plant EHS review, not an automatic legal policy.
 - **Monitoring coverage:** all registered cameras in the selected scope, their PPE assignment, demo inventory state, available output classes, and reasons for missing assessment. Links open the existing assignment/camera editors.
@@ -46,7 +46,7 @@ Equipment percentages use assessable required-item checks for that equipment. It
 - Unique identities, named worker scoring or repeat-offender leaderboards: not supplied by the model or needed for this dashboard.
 - Injury rates, lost-time statistics, statutory compliance scores or a universal safety rating: cannot be inferred from these camera observations.
 - Hearing protection, respirator fit, certification checks, fall detection or harness verification presented as available: unsupported by the current reliable model outputs.
-- Claimed live streams, real model execution, recorded clips or emergency notifications: outside this frontend task.
+- Live streams, model execution, automatic camera recording and emergency notifications are outside this frontend task. Reviewers can attach and preview one original photo or clip per incident. Captures are saved in this browser by plant and case reference, with no upload service.
 
 ## Implementation boundaries
 

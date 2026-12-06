@@ -11,34 +11,12 @@ import {
 interface ScreenMeta {
   id: string;
   name: string;
-  category: 'Admin' | 'Security' | 'Modals / Flow';
+  category: 'Admin' | 'Modals / Flow';
   route?: string;
   desc: string;
 }
 
 const ALL_56_SCREENS: ScreenMeta[] = [
-  // Security Guard Screens (Frame 38:*)
-  { id: '38:8', name: 'Security Login', category: 'Security', route: 'login', desc: 'Guard authentication & gate-04 terminal login' },
-  { id: '38:44', name: 'Inbound capture 1', category: 'Security', route: 'inbound/capture', desc: 'Security live gate camera feed & license plate trigger' },
-  { id: '38:4771', name: 'Inbound capture 2', category: 'Security', route: 'inbound/captured', desc: 'Security confirmed vehicle capture & bounding box' },
-  { id: '38:200', name: 'Inbound Identify & Verify', category: 'Security', route: 'inbound/verify', desc: 'Driver credential verification & entry pass check' },
-  { id: '38:666', name: 'Inbound Material & weight', category: 'Security', route: 'inbound/material', desc: 'Guard gross weighbridge reading & cargo check' },
-  { id: '38:1087', name: 'Inbound Review Step 1', category: 'Modals / Flow', route: 'inbound/review', desc: 'Gate entry verification summary section' },
-  { id: '38:1169', name: 'Inbound Review Step 2', category: 'Modals / Flow', route: 'inbound/review', desc: 'Material & manifest confirmation section' },
-  { id: '38:1423', name: 'Inbound Review Step 3', category: 'Modals / Flow', route: 'inbound/review', desc: 'Driver identity badge & biometric review' },
-  { id: '38:1610', name: 'Inbound Review Step 4', category: 'Modals / Flow', route: 'inbound/review', desc: 'Guard authorization sign-off & barrier control' },
-  { id: '38:1838', name: 'Outbound capture 3', category: 'Security', route: 'outbound/capture', desc: 'Security outbound camera plate recognition' },
-  { id: '38:5102', name: 'Outbound capture 4', category: 'Security', route: 'outbound/captured', desc: 'Security outbound captured plate & OCR match' },
-  { id: '38:2003', name: 'Outbound Driver & Documents 1', category: 'Security', route: 'outbound/documents', desc: 'Security driver clearance & DL inspection' },
-  { id: '38:2370', name: 'Outbound Driver & Documents 2', category: 'Security', route: 'outbound/documents', desc: 'Security gate pass & delivery challan check' },
-  { id: '38:2780', name: 'Outbound Driver & Documents 3', category: 'Security', route: 'outbound/documents', desc: 'Security e-way bill & physical inspection sheet' },
-  { id: '38:3678', name: 'Outbound Match Transaction', category: 'Security', route: 'outbound/match', desc: 'Security matching open inbound trip record' },
-  { id: '38:3882', name: 'Outbound Review & Confirm', category: 'Security', route: 'outbound/review', desc: 'Guard outbound exit checklist & final authorization' },
-  { id: '38:4409', name: 'Live Feed (Security POV)', category: 'Security', route: 'cameras', desc: 'Security guard multi-camera gate monitoring' },
-  { id: '38:5449', name: 'Inbound Popup', category: 'Modals / Flow', route: 'inbound/review', desc: 'Gate barrier raised - Vehicle Entry Authorized popup' },
-  { id: '38:5577', name: 'Outbound Exit Popup', category: 'Modals / Flow', route: 'outbound/review', desc: 'Exit gate pass generated - Barrier Raised popup' },
-  { id: '38:5711', name: 'Trip Status (Security)', category: 'Security', route: 'transaction/GT-2026-00481', desc: 'Trip ledger details & gate timestamps' },
-
   // Admin Screens (Frame 1:* & 59:*)
   { id: '1:612', name: 'Admin Login', category: 'Admin', route: 'login', desc: 'Administrator login portal & system credentials' },
   { id: '1:648', name: 'Admin Dashboard', category: 'Admin', route: 'dashboard', desc: 'Executive ANPR command center & throughput analytics' },
@@ -72,16 +50,16 @@ const ALL_56_SCREENS: ScreenMeta[] = [
   { id: '1:12472', name: 'Yearly Intelligence Report', category: 'Admin', route: 'reports', desc: 'Annual operational overview & carrier performance' },
   { id: '1:8105', name: 'Audit Log Registry', category: 'Admin', route: 'audit', desc: 'Tamper-evident audit trail & user activity log' },
   { id: '1:8542', name: 'User & Access Management', category: 'Admin', route: 'users', desc: 'Operator role assignments & permission matrix' },
-  { id: '1:13339', name: 'Users Directory', category: 'Admin', route: 'users', desc: 'All plant operators and security guard profiles' },
+  { id: '1:13339', name: 'Users Directory', category: 'Admin', route: 'users', desc: 'All plant operator profiles' },
   { id: '22:1450', name: 'Add User Popup', category: 'Modals / Flow', route: 'users', desc: 'New operator account created confirmation popup' },
-  { id: '1:8934', name: 'Live Feed (Admin POV)', category: 'Admin', route: 'cameras', desc: 'Multi-camera CCTV security surveillance matrix' },
+  { id: '1:8934', name: 'Live Feed (Admin)', category: 'Admin', route: 'cameras', desc: 'Multi-camera CCTV security surveillance matrix' },
   { id: '1:13588', name: 'Trip Status / Ledger', category: 'Admin', route: 'transaction/GT-2026-00481', desc: 'Complete trip history, weight slips & sign-offs' },
 ];
 
 export default function DesignGallery({ siteId: _siteId }: { siteId: string }) {
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState<string>('1:648');
-  const [categoryFilter, setCategoryFilter] = useState<'All' | 'Admin' | 'Security' | 'Modals / Flow'>('All');
+  const [categoryFilter, setCategoryFilter] = useState<'All' | 'Admin' | 'Modals / Flow'>('All');
   const [search, setSearch] = useState('');
   const [tree, setTree] = useState<DesignNode | null>(null);
   const [loading, setLoading] = useState(false);
@@ -134,7 +112,7 @@ export default function DesignGallery({ siteId: _siteId }: { siteId: string }) {
               ANPR & Gate Operations — Design Frames Catalog
             </h2>
             <p className="text-[13px] text-slate-300 max-w-2xl mt-1">
-              Every screen, workflow step, modal popup, and role perspective (Admin and Security Guard) integrated from the original design system specification.
+              Every screen, workflow step, and modal dialog integrated from the design system specification.
             </p>
           </div>
 
@@ -154,7 +132,7 @@ export default function DesignGallery({ siteId: _siteId }: { siteId: string }) {
         {/* Category Pills & Stats */}
         <div className="flex items-center justify-between flex-wrap gap-3 mt-6 pt-4 border-t border-white/10">
           <div className="flex items-center gap-2">
-            {(['All', 'Admin', 'Security', 'Modals / Flow'] as const).map(cat => (
+            {(['All', 'Admin', 'Modals / Flow'] as const).map(cat => (
               <button
                 key={cat}
                 onClick={() => setCategoryFilter(cat)}
@@ -164,7 +142,7 @@ export default function DesignGallery({ siteId: _siteId }: { siteId: string }) {
                     : 'text-slate-300 hover:text-white hover:bg-white/10'
                 }`}
               >
-                {cat === 'All' ? `All Screens (56)` : cat === 'Admin' ? `Admin POV (36)` : cat === 'Security' ? `Security Guard POV (16)` : `Modals / Popups (4)`}
+                {cat === 'All' ? `All Screens (${ALL_56_SCREENS.length})` : cat === 'Admin' ? `Admin Console (31)` : `Modals / Popups (5)`}
               </button>
             ))}
           </div>
@@ -208,8 +186,6 @@ export default function DesignGallery({ siteId: _siteId }: { siteId: string }) {
                       className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
                         screen.category === 'Admin'
                           ? 'bg-blue-100 text-blue-700'
-                          : screen.category === 'Security'
-                          ? 'bg-amber-100 text-amber-800'
                           : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
@@ -241,12 +217,10 @@ export default function DesignGallery({ siteId: _siteId }: { siteId: string }) {
                     className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
                       activeScreen.category === 'Admin'
                         ? 'bg-blue-100 text-blue-700'
-                        : activeScreen.category === 'Security'
-                        ? 'bg-amber-100 text-amber-800'
                         : 'bg-emerald-100 text-emerald-800'
                     }`}
                   >
-                    {activeScreen.category === 'Admin' ? 'Admin Perspective' : activeScreen.category === 'Security' ? 'Security Guard Perspective' : 'Shared Modal Dialog'}
+                    {activeScreen.category === 'Admin' ? 'Admin Console' : 'Shared Modal Dialog'}
                   </span>
                 </div>
                 <h3 className="text-lg font-bold text-slate-900">{activeScreen.name}</h3>
@@ -274,7 +248,7 @@ export default function DesignGallery({ siteId: _siteId }: { siteId: string }) {
               <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
                 <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Access Scope</div>
                 <div className="text-xs font-semibold text-slate-800 mt-0.5">
-                  {activeScreen.category === 'Security' ? 'Duty Guard (Gate-04)' : activeScreen.category === 'Admin' ? 'Full Plant Admin' : 'Contextual Modal'}
+                  {activeScreen.category === 'Admin' ? 'Full Plant Admin' : 'Contextual Modal'}
                 </div>
               </div>
               <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">

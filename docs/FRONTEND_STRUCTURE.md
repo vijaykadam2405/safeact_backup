@@ -3,7 +3,7 @@
 > ANPR now uses the supplied source pages in the shared SafeAct shell. Its current
 > structure is documented in [ANPR_INTEGRATION.md](ANPR_INTEGRATION.md). ANPR page,
 > component and state directories marked planned in the original map below now
-> exist. The legacy design renderer remains reference code only.
+> exist. The active ANPR pages and assets live inside `console/`.
 
 ## Current role rule
 
@@ -15,13 +15,12 @@ This rule supersedes narrower administrative scope in the original migration pla
 
 This is the implementation guide for the frontend-only production experience.
 Existing information, fixtures, map geometry, model definitions, capacity details,
-review tools, and ANPR designs must remain available. Reorganising a component
-does not authorise deleting its content. The supplied `anpr code/` is retained.
+review tools, and ANPR designs must remain available. The integrated ANPR feature
+contains the supplied screens, and the standalone project was removed after verification.
 
 ## 1. Application boundaries
 
 - `console/` is the single runnable SafeAct frontend and build target.
-- `anpr code/` is the supplied GateTrack application and integration reference.
 - `docs/` contains architecture, feature specifications and integration notes.
 - No backend, inference, video recording, hardware control or training service is
   implemented here. Local demo actions must not imply those services ran.
@@ -40,7 +39,6 @@ SafeAct/
 │   ├── IMPLEMENTATION_STATUS.md     Implemented work, checks, remaining work
 │   ├── ANPR_FRONTEND.md             Existing design-based integration notes
 │   └── ...                         All existing engineering references
-├── anpr code/                      Original supplied React/Tailwind application
 └── console/
     ├── package.json                One frontend dependency/build contract
     ├── vite.config.ts

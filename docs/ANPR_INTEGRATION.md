@@ -7,10 +7,9 @@ SafeAct pages. `StatusBar`, plant selection, account, theme switch, `ModuleRail`
 and breadcrumbs remain visible on every ANPR page. Module sections are ordinary
 in-app tabs; there is no second website, browser router, login or sidebar.
 
-The 22 supplied page components and StepBar were copied from `anpr code/src/`
-into `console/src/features/anpr/` and adapted. The original reference remains
-unchanged. `LegacyAccessAnpr.tsx`, exported design data and assets remain as
-reference material; the active module does not render the old design canvas.
+All 22 supplied screens and StepBar are integrated under `console/src/features/anpr/`.
+The standalone project was removed after checking the integrated counterparts
+and routes. Active design assets remain in `console/public/anpr`.
 
 ## Code map
 
@@ -65,7 +64,8 @@ changes persist across page navigation. Inbound weight/notes and outbound
 driver/documents/weight draft values are plant-scoped. Inbound review reflects
 edited gross/net values. Confirmation requires the review checkbox; outbound
 documents and weight steps have meaningful required-field checks. Local gate
-confirmations create transaction and activity records. CSV report export works.
+confirmations create transaction and activity records. Open a saved transaction
+to view its receipt and download the saved fields as CSV.
 
 Local image/PDF selection retains the supplied document panels. Selecting a file
 does not upload it or verify its contents; image captures show a local preview.
@@ -83,7 +83,6 @@ Passwords and document contents are not persisted in ANPR storage.
 - `npm run test:foundations`: shared permissions, credentials and plant ownership.
 - `npm run test:anpr`: navigation adapters, all 22 source pages inside the shared
   shell, shared-dashboard restrictions and token-based CSS isolation.
-- `node scripts/verify-anpr.mjs`: retained original design/asset integrity.
 
 The ANPR pages are lazy-loaded individually; charts are shared between dashboard
 and reports. Existing non-ANPR pages retain their styles and routes.

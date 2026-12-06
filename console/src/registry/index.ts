@@ -19,7 +19,7 @@ const MODEL_BY_ID = new Map(MODELS.map((m) => [m.id, m]))
 
 
 /** Cost of one model per camera-frame: its own override, else its kind's base. */
-export function modelCost(model: ModelDef): number {
+export function modelCost(model: Pick<ModelDef, 'kind' | 'costOverride'>): number {
   return model.costOverride ?? INFERENCE_KINDS[model.kind].baseCost
 }
 

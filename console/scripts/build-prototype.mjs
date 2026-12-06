@@ -29,7 +29,7 @@ function keyOf(address) {
   const tab = url.searchParams.get('tab')
   return tab ? `${path}?tab=${tab}` : path
 }
-const WORKFLOW_FALLBACKS = [[/^\/site\/chakan\/command\/models\/(?!new$)[^/]+$/, `${C}/command/models/ppe-det`], [new RegExp(`^${A}/vehicles/(?!new$|detail$)[^/]+$`), `${A}/vehicles/detail`], [new RegExp(`^${A}/drivers/(?!new$|detail$)[^/]+$`), `${A}/drivers/detail`], [new RegExp(`^${A}/transaction/[^/]+$`), `${A}/transaction`]]
+const WORKFLOW_FALLBACKS = [[/^\/site\/chakan\/registry\/models\/(?!new$)[^/]+$/, `${C}/registry/models/ppe-det`], [new RegExp(`^${A}/vehicles/(?!new$|detail$)[^/]+$`), `${A}/vehicles/detail`], [new RegExp(`^${A}/drivers/(?!new$|detail$)[^/]+$`), `${A}/drivers/detail`], [new RegExp(`^${A}/transaction/[^/]+$`), `${A}/transaction`]]
 
 function resolver(pages) {
   const byKey = new Map(pages.map(page => [keyOf(page.path), name(page.file)]))

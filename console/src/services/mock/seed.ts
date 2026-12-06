@@ -1,6 +1,6 @@
 import { MODELS, RESOLVED_MODULES } from '@/registry'
-import { plantFixtures } from '@/data/plants'
-import { EVENT_CATEGORIES, EVIDENCE, PLANTS } from '@/registry/fleet'
+import { getPlant, plantFixtures } from '@/data/plants'
+import { EVENT_CATEGORIES, EVIDENCE } from '@/registry/fleet'
 import type { Camera, CameraAssignment, CameraStatus } from '@/domain/camera'
 import type { AnalyticsQuery, PlantAnalytics, TimePoint } from '@/domain/detection'
 import type { ClassDef, ModelDefinition } from '@/domain/model'
@@ -30,23 +30,25 @@ export function demoModelDefinitions(): ModelDefinition[] {
     const classes: ClassDef[] = model.classes.map(id => ({ id, label: id.replace(/_/g, ' '), severity: 'info', defaultThreshold: 0.5, enabled: true }))
     const moduleIds = RESOLVED_MODULES.filter(module => module.models.some(item => item.id === model.id)).map(module => module.id)
     return {
-      id: model.id, name: model.name, version: '1.0.0', kind: model.kind, moduleIds, classes, parameters: [],
+      id: model.id, name: model.name, version: '1.0.0', kind: model.kind, arch: model.arch, note: model.note,
+      artefacts: model.artefacts, costOverride: model.costOverride, moduleIds, classes, parameters: [],
       outputs: [], requires: model.kind === 'detector' ? { minWidth: 640 } : {}, licence: model.licence, status: model.status,
     }
   })
 }
 
 export function demoCameras(siteId: string): Camera[] {
-  const plant = PLANTS.find(item => item.id === siteId)
+  const plant = getPlant(siteId)
   if (!plant) return []
   const count = plant.cameras
   // A plant with a supplied inventory keeps its real names, zones and calibration; the rest are generated.
   const supplied = plantFixtures(siteId).cameras
+  const evidenceNames = new Map(EVIDENCE.filter(item => item.siteId === siteId).map(item => [item.cameraRef, item.cameraName]))
   return Array.from({ length: count }, (_, index) => {
     const number = String(index + 1).padStart(2, '0')
     const status: CameraStatus = plant.status === 'offline' ? 'offline' : index === count - 1 && plant.status === 'degraded' ? 'degraded' : index < plant.camerasArmed ? 'online' : 'disabled'
     return {
-      id: `C-${number}`, siteId, name: supplied[index]?.name ?? DEMO_SPOTS[index % DEMO_SPOTS.length], zone: supplied[index]?.zone ?? DEMO_ZONES[index % DEMO_ZONES.length],
+      id: `C-${number}`, siteId, name: supplied[index]?.name ?? evidenceNames.get(`C-${number}`) ?? DEMO_SPOTS[index % DEMO_SPOTS.length], zone: supplied[index]?.zone ?? DEMO_ZONES[index % DEMO_ZONES.length],
       protocol: 'rtsp', host: `10.${pick(siteId, 200) + 1}.0.${index + 10}`, port: 554, streamUrl: `rtsp://10.${pick(siteId, 200) + 1}.0.${index + 10}:554/stream1`,
       credentialsRef: `secret:${siteId}:C-${number}`, width: 1920, height: 1080, fps: 25, codec: 'h264', mmPerPx: supplied[index]?.mmPerPx, tags: [], status,
       health: { lastSeen: new Date(0).toISOString(), fpsActual: status === 'online' ? 24.6 : 0, bitrateMbps: status === 'online' ? 3.81 : 0, dropRatePct: status === 'degraded' ? 6.2 : 0.2, uptime24hPct: status === 'online' ? 99.6 : status === 'degraded' ? 91 : 0, lastError: status === 'offline' ? 'No route to host' : undefined },
@@ -60,10 +62,10 @@ function series(seed: string, days: number, base: number): TimePoint[] {
 }
 
 export function demoAnalytics(query: AnalyticsQuery): PlantAnalytics | null {
-  const plant = PLANTS.find(item => item.id === query.siteId)
+  const plant = getPlant(query.siteId)
   if (!plant) return null
   const { siteId, rangeDays } = query
-  const scale = Math.max(1, plant.camerasArmed) * (rangeDays === 1 ? 6 : rangeDays === 7 ? 40 : 160)
+  const scale = (plant.cameras ? Math.max(1, plant.camerasArmed) : 0) * (rangeDays === 1 ? 6 : rangeDays === 7 ? 40 : 160)
   const evidence = EVIDENCE.filter(item => item.siteId === siteId)
   const cameras = demoCameras(siteId)
   const categories = query.moduleId ? EVENT_CATEGORIES.filter(category => category.moduleIds.includes(query.moduleId!)) : EVENT_CATEGORIES
@@ -75,7 +77,7 @@ export function demoAnalytics(query: AnalyticsQuery): PlantAnalytics | null {
   return {
     siteId, rangeDays,
     cameras: { total: plant.cameras, online: cameras.filter(camera => camera.status === 'online').length, armed: plant.camerasArmed },
-    activeModels: byModel.length, detections: total, openAlerts: open, criticalAlerts: critical,
+    activeModels: scale ? byModel.length : 0, detections: total, openAlerts: open, criticalAlerts: critical,
     trend: series(`${siteId}:t:${query.moduleId ?? ''}`, rangeDays, total / Math.max(1, rangeDays === 1 ? 24 : rangeDays)), previousTrend: series(`${siteId}:p:${query.moduleId ?? ''}`, rangeDays, total * 0.9 / Math.max(1, rangeDays === 1 ? 24 : rangeDays)),
     byCategory, byCamera, byModel,
     bySeverity: [{ severity: 'critical', count: critical * rangeDays }, { severity: 'warning', count: open * rangeDays }, { severity: 'info', count: Math.round(total / 3) }],

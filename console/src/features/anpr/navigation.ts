@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useNavigate as useAppNavigate, useParams, type NavigateOptions } from 'react-router-dom'
+import { useLocation, useNavigate as useAppNavigate, useParams, type NavigateOptions } from 'react-router-dom'
 export { useParams } from 'react-router-dom'
 
 const ROUTE_ALIASES: Record<string, string> = {
@@ -27,8 +27,9 @@ export function anprPath(siteId: string, target: string): string {
 // and carries the selected plant through every entry, exit and directory step.
 export function useNavigate() {
   const navigate = useAppNavigate(), { siteId = '' } = useParams()
+  const { state } = useLocation()
   return useCallback((target: string | number, options?: NavigateOptions) => {
     if (typeof target === 'number') navigate(target)
-    else navigate(anprPath(siteId, target), options)
-  }, [navigate, siteId])
+    else navigate(anprPath(siteId, target), { state, ...options })
+  }, [navigate, siteId, state])
 }

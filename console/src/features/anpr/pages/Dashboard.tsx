@@ -69,7 +69,7 @@ export default function Dashboard({ shared = false }: { shared?: boolean }) {
 
       {/* ── Row 1: KPI tiles ── */}
       <div className="grid grid-cols-5 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5"><p className="text-[10px] font-bold text-slate-500 tracking-widest uppercase">Vehicles inside</p><p className="text-[30px] font-display font-bold text-slate-900">47</p><p className="text-[11px] text-slate-500 mt-1">47% yard capacity · demo</p></div>
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5"><p className="text-[10px] font-bold text-slate-500 tracking-widest uppercase">Vehicles inside</p><p className="text-[30px] font-display font-bold text-slate-900">47</p><p className="text-[11px] text-slate-500 mt-1">47% yard capacity</p></div>
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
           <p className="text-[11px] font-semibold text-slate-500 tracking-wider uppercase">Entries Today</p>
           <p className="text-[32px] font-display font-bold text-slate-900 leading-none mt-2">142</p>

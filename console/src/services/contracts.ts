@@ -1,6 +1,6 @@
 import type { Camera, CameraAssignment } from '@/domain/camera'
 import type { AnalyticsQuery, PlantAnalytics } from '@/domain/detection'
-import type { ModelDefinition, ModelInstance } from '@/domain/model'
+import type { ClassDef, ModelDefinition, ModelInstance } from '@/domain/model'
 import type { AccessAudit, ShareGroup, SharePolicy } from '@/domain/sharing'
 
 /**
@@ -11,7 +11,8 @@ import type { AccessAudit, ShareGroup, SharePolicy } from '@/domain/sharing'
  */
 export interface ModelApi {
   listDefinitions(): Promise<ModelDefinition[]>
-  saveDefinition(def: ModelDefinition): Promise<ModelDefinition>
+  saveDefinition(def: ModelDefinition, options?: { createOnly?: boolean }): Promise<ModelDefinition>
+  addClass(modelId: string, check: ClassDef): Promise<ModelDefinition>
   listInstances(siteId: string): Promise<ModelInstance[]>
   saveInstance(instance: ModelInstance): Promise<ModelInstance>
 }
@@ -19,10 +20,14 @@ export interface ModelApi {
 export interface CameraApi {
   list(siteId: string): Promise<Camera[]>
   save(camera: Camera): Promise<Camera>
+  saveBatch(siteId: string, cameras: Camera[]): Promise<Camera[]>
   remove(siteId: string, cameraId: string): Promise<void>
   testConnection(camera: Partial<Camera>): Promise<{ ok: boolean; latencyMs?: number; message: string }>
   listAssignments(siteId: string): Promise<CameraAssignment[]>
   saveAssignment(siteId: string, assignment: CameraAssignment): Promise<void>
+  saveAssignmentsBatch(siteId: string, assignments: CameraAssignment[]): Promise<void>
+  /** Replace one camera's bundle if the saved assignments still match the draft's starting point. */
+  replaceCameraAssignments(siteId: string, cameraId: string, expected: CameraAssignment[], next: CameraAssignment[]): Promise<void>
   /** With `moduleId`, removes only that module's assignment; without it, every assignment of the model on the camera. */
   removeAssignment(siteId: string, cameraId: string, instanceId: string, moduleId?: string): Promise<void>
 }
