@@ -31,7 +31,10 @@ export function RequestAccess({ siteId }: { siteId: string }) {
     await services.sharing.recordAudit({
       siteId,
       actorId: session.userId,
+      actorRole: session.role,
       action: 'Requested Plant Overview access',
+      rbacRole: 'Viewer (Read-only)',
+      permissions: [],
       reference: session.name,
     })
     setSent(true)

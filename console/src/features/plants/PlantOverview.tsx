@@ -166,9 +166,9 @@ export function PlantOverview() {
       <header className="po-heading">
         <div className="po-heading-main">
           <div className="title-with-info">
-            <h1>{plant.city} Plant Overview</h1>
+            <h1>{plant.name}</h1>
             <InfoTooltip
-              title={`${plant.city} Plant Overview`}
+              title={`${plant.name} Overview`}
               description="Self-contained operational overview of plant behaviour, detection trends, category share, zone readiness, active AI modules, and recent floor activity."
             />
           </div>
@@ -177,7 +177,13 @@ export function PlantOverview() {
               <i aria-hidden="true" />
               {plant.status.toUpperCase()}
             </span>
-            <span>{plant.state}</span>
+            <a href={`https://www.google.com/maps/search/?api=1&query=${plant.lat},${plant.lon}`}
+              target="_blank" rel="noreferrer" aria-label={`Open ${plant.name} location in Google Maps`}>
+              {plant.address && plant.address.toLowerCase().includes(plant.city.toLowerCase())
+                ? plant.address
+                : `${plant.address ? `${plant.address} · ` : ''}${plant.city}, ${plant.state}`}{' '}
+              ({plant.lat.toFixed(4)}, {plant.lon.toFixed(4)}) ↗
+            </a>
             <span>Shift {plant.shift}</span>
             <span className="num">{appliance.name} · {liveFps} fps</span>
           </div>

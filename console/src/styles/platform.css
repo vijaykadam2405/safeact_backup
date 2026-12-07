@@ -69,3 +69,25 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; box-si
 .panel > .access-form { max-width: 660px; }
 .form-actions .btn, .form-actions a.btn { width: auto; padding: 9px 18px; }
 form > .panel { margin-bottom: 14px; }
+
+/* Keep wide inspection tables scrollable inside the stage on small displays. */
+@media (max-width: 1024px) {
+  .app > main { max-width: 100%; min-width: 0; overflow-x: auto; }
+  .app > .bar, .app > nav, .app > aside { min-width: 0; max-width: 100%; }
+  .cr-step-card { min-inline-size: 0; }
+}
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .app > main.stage { grid-column: 1 / -1; }
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .cr-stepper { flex-wrap: wrap; }
+  .field-grid input, .field-grid select { min-width: 0; max-width: 100%; }
+}
+
+@media (max-width: 760px) {
+  .anpr-module .grid.grid-cols-3,
+  .anpr-module .grid.grid-cols-4,
+  .anpr-module .grid.grid-cols-5 { grid-template-columns: minmax(0, 1fr); }
+  .anpr-module .overflow-hidden:has(> table) { overflow-x: auto; }
+  .cr-step-card .field-grid { grid-template-columns: minmax(0, 1fr); }
+}

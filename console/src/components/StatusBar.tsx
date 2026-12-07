@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronDown, LogOut, MapPin, Moon, Sun } from 'lucide-react'
 import { usePlants } from '@/hooks/data'
@@ -31,6 +31,17 @@ export function StatusBar() {
   const [params] = useSearchParams()
   const { session, can, isAdmin, signOut } = useSession()
   const [dark, setDark] = useState(readIsDark)
+
+  const [offline, setOffline] = useState(!navigator.onLine)
+  useEffect(() => {
+    const sync = () => setOffline(!navigator.onLine)
+    window.addEventListener('online', sync)
+    window.addEventListener('offline', sync)
+    return () => {
+      window.removeEventListener('online', sync)
+      window.removeEventListener('offline', sync)
+    }
+  }, [])
 
   const handleToggleTheme = () => {
     const nextDark = !readIsDark()
@@ -73,6 +84,7 @@ export function StatusBar() {
 
   return (
     <header className="bar">
+      {offline && <span role="alert" className="note warn">Offline · Changes are stored in this browser.</span>}
       <Link className="brand" to="/" aria-label="SafeAct Vision home">
         <span className="brand-emblem" aria-hidden="true">
           <svg className="mark" viewBox="0 0 24 24" fill="none">

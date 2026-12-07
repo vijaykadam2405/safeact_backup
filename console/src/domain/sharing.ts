@@ -32,7 +32,18 @@ export interface SharePolicy {
   createdAt: string
 }
 
-export interface AccessAudit { id: string; siteId: string; at: string; actorId: string; action: string; scope?: ShareScope; reference: string }
+export interface AccessAudit {
+  id: string
+  siteId: string
+  at: string
+  actorId: string
+  actorRole?: 'Admin' | 'User'
+  action: string
+  scope?: ShareScope
+  rbacRole?: string
+  permissions?: string[]
+  reference: string
+}
 
 export function policyStatus(policy: SharePolicy, now = Date.now()): SharePolicy['status'] {
   if (policy.status !== 'active') return policy.status

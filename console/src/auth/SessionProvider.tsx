@@ -9,6 +9,7 @@ import { findExternalUser, loadExternalUsers } from './externalUsers'
 import type { AccessActivity, AccessGrant, Permission, Session, SharedPermission } from './types'
 
 const SESSION_KEY = 'safeact:session:v1'
+const SESSION_DURATION = 8 * 60 * 60 * 1000
 const ACCESS_KEY = 'safeact:access:v1'
 export const DEMO_ACCOUNTS: Session[] = [
   { userId: 'admin', name: 'Admin', role: 'Admin', homePlantId: PLANTS[0].id },
@@ -19,6 +20,7 @@ interface SessionContext {
   session: Session | null
   grants: AccessGrant[]
   activity: AccessActivity[]
+  sessionExpired: boolean
   storageError: string
   signIn: (username: string, password: string) => boolean
   signOut: () => void
@@ -30,8 +32,9 @@ interface SessionContext {
 const Context = createContext<SessionContext | null>(null)
 function loadSession(): Session | null {
   const saved = readJson<Partial<Session> | null>(SESSION_KEY, null)
-  if (saved?.userId?.startsWith('admin:')) return DEMO_ACCOUNTS[0]
-  return [...DEMO_ACCOUNTS, ...loadExternalUsers()].find(account => account.userId === saved?.userId) ?? null
+  if (saved?.expiresAt && saved.expiresAt <= Date.now()) return null
+  const account = saved?.userId?.startsWith('admin:') ? DEMO_ACCOUNTS[0] : [...DEMO_ACCOUNTS, ...loadExternalUsers()].find(account => account.userId === saved?.userId)
+  return account ? { ...account, expiresAt: saved?.expiresAt ?? Date.now() + SESSION_DURATION } : null
 }
 function loadAccess(): AccessState {
   const saved = readJson<Partial<AccessState>>(ACCESS_KEY, {})
@@ -40,6 +43,10 @@ function loadAccess(): AccessState {
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(loadSession)
+  const [sessionExpired, setSessionExpired] = useState(() => {
+    const saved = readJson<Session | null>(SESSION_KEY, null)
+    return Boolean(saved?.expiresAt && saved.expiresAt <= Date.now())
+  })
   const [access, setAccess] = useState<AccessState>(loadAccess)
   const [storageError, setStorageError] = useState('')
   const [now, setNow] = useState(Date.now)
@@ -61,6 +68,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [])
+  useEffect(() => {
+    if (session?.expiresAt && now >= session.expiresAt) {
+      setSessionExpired(true)
+      setSession(null)
+    }
+  }, [now, session])
   const isAdmin = (siteId: string) => isPlantAdmin(session, siteId)
   const can = (siteId: string, permission: Permission) => canAccess(session, access.grants, siteId, permission, now)
   const grantAccess: SessionContext['grantAccess'] = (siteId, recipientId, permissions, expiresAt) => {
@@ -80,18 +93,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const at = new Date().toISOString()
     setAccess(previous => ({ grants: previous.grants.map(item => item.id === id ? { ...item, revokedAt: at } : item), activity: [{ id: crypto.randomUUID(), siteId: grant.sourcePlantId, at, actorId: session!.userId, action: 'Shared access revoked', reference: grant.recipientId }, ...previous.activity] }))
   }
-  return <Context.Provider value={{ session, ...access, storageError, can, isAdmin, grantAccess, revokeAccess,
+  return <Context.Provider value={{ session, sessionExpired, ...access, storageError, can, isAdmin, grantAccess, revokeAccess,
     signIn: (username, password) => {
       const userId = authenticateDemo(username, password)
       if (userId) {
         const account = DEMO_ACCOUNTS.find(item => item.userId === userId)
         if (!account) return false
-        setSession(account)
+        setSessionExpired(false)
+        setSession({ ...account, expiresAt: Date.now() + SESSION_DURATION })
         return true
       }
       const external = findExternalUser(username, password)
       if (!external) return false
-      setSession({ userId: external.userId, name: external.name, role: 'User', homePlantId: external.homePlantId })
+      setSessionExpired(false)
+      setSession({ expiresAt: Date.now() + SESSION_DURATION, userId: external.userId, name: external.name, role: 'User', homePlantId: external.homePlantId })
       return true
     },
     signOut: () => { clearNotices(); setSession(null) },

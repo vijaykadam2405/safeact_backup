@@ -1,4 +1,4 @@
-import { useAnprField } from '../../../state/AnprProvider';
+import { useAnpr, useAnprField } from '../../../state/AnprProvider';
 import { useNavigate } from '@/features/anpr/navigation';
 import {
   CheckCircle, Scale, Flag, RotateCcw, ArrowRight,
@@ -92,6 +92,7 @@ function AutoField({ label, value }: { label: string; value: string }) {
 
 export default function WeightComparison() {
   const navigate = useNavigate();
+  const { notify } = useAnpr();
 
   /* ── Vehicle Details ── */
   const [vehNo]        = useAnprField('exitWeight.vehNo', 'RJ 14 CV 0002');
@@ -477,10 +478,10 @@ export default function WeightComparison() {
           <button onClick={() => navigate('/gate/exit/driver')} className="flex items-center gap-2 px-5 py-2.5 border border-slate-300 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">
             <RotateCcw size={13} /> Back
           </button>
-          <button className="flex items-center gap-2 px-5 py-2.5 border border-amber-300 rounded-xl text-[13px] font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
+          <button type="button" onClick={() => notify('Weight issue flagged for supervisor review.', 'warning')} className="flex items-center gap-2 px-5 py-2.5 border border-amber-300 rounded-xl text-[13px] font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
             <Flag size={14} /> Flag Issue
           </button>
-          <button onClick={() => { if (canProceed) navigate('/gate/exit/review'); }} disabled={!canProceed}
+          <button type="button" onClick={() => { if (canProceed) { notify('Weighbridge weights saved.', 'success'); navigate('/gate/exit/review'); } }} disabled={!canProceed}
             className="flex items-center justify-center gap-2 px-8 py-3 bg-orange-600 hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-display font-bold text-[14px] tracking-wide rounded-xl transition shadow-md">
             PROCEED TO MATCH TRANSACTION <ArrowRight size={15} />
           </button>

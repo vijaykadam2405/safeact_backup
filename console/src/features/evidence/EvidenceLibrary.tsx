@@ -356,9 +356,6 @@ export function EvidenceLibrary() {
               description="Review recorded incident clips organized by recorded date, time, camera, and detection model."
             />
           </div>
-          <p className="control-subtitle">
-            Browse recorded clips with date and time stamps, inspect detections, and log review verdicts.
-          </p>
         </div>
       </header>
 
@@ -370,7 +367,6 @@ export function EvidenceLibrary() {
               <span className="er-kpi-icon tone-accent" aria-hidden="true"><Film size={15} /></span>
             </div>
             <strong className="kpi-v num">{plantEvidence.length}</strong>
-            <span className="kpi-h">All recorded detections</span>
           </article>
         </button>
 
@@ -385,7 +381,7 @@ export function EvidenceLibrary() {
               <span className="er-kpi-icon tone-warn" aria-hidden="true"><Clock size={15} /></span>
             </div>
             <strong className="kpi-v num">{needsReviewCount}</strong>
-            <span className="kpi-h">Click to filter pending items</span>
+
           </article>
         </button>
 
@@ -400,7 +396,6 @@ export function EvidenceLibrary() {
               <span className="er-kpi-icon tone-ok" aria-hidden="true"><CheckCircle2 size={15} /></span>
             </div>
             <strong className="kpi-v num">{confirmedCount}</strong>
-            <span className="kpi-h">Verified incidents</span>
           </article>
         </button>
 
@@ -473,13 +468,13 @@ export function EvidenceLibrary() {
           </label>
         </div>
 
-        <div className="er-category-strip" role="group" aria-label="Filter by AI model">
+        <div className="er-category-strip" role="group" aria-label="Filter by category">
           <button
             type="button"
             className={`er-cat-pill ${moduleFilter === 'all' ? 'active' : ''}`}
             onClick={() => setParam('module', 'all')}
           >
-            <span>All Models</span>
+            <span>All categories</span>
             <strong className="num">{plantEvidence.length}</strong>
           </button>
           {RESOLVED_MODULES.filter(m => moduleCounts.get(m.id)).map(m => (

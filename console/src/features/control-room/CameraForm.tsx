@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Wifi } from 'lucide-react'
 import { notify } from '@/lib/notifications'
@@ -57,14 +57,14 @@ export function CameraForm() {
     <>
       <div className="shead">
         <div className="ttl title-with-info">
-          <h1>{existing ? `Edit Camera · ${existing.name}` : 'Register Camera'}</h1>
+          <h1>{existing ? `Edit Camera · ${existing.name}` : 'Add camera'}</h1>
           <InfoTooltip
             title="Camera Registration"
             description="Configure camera location assignment and network stream credentials."
           />
         </div>
       </div>
-      <CameraEditor key={`${siteId}:${cameraId}`} siteId={siteId} existing={existing} onSaved={back} onCancel={back} />
+      <CameraEditor key={`${siteId}:${cameraId}`} siteId={siteId} existing={existing} onSaved={camera => navigate(`/site/${siteId}/live?tab=models&camera=${encodeURIComponent(camera.id)}`)} onCancel={back} />
     </>
   )
 }
@@ -74,23 +74,95 @@ interface CameraEditorProps {
   existing?: Camera
   onSaved: (camera: Camera) => void
   onCancel: () => void
+  onDirtyChange?: (dirty: boolean) => void
   onBusyChange?: (busy: boolean) => void
 }
 
 /** Enterprise stepped camera setup form (fixed standard stream specification applied automatically). */
-export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange }: CameraEditorProps) {
+export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange, onDirtyChange }: CameraEditorProps) {
   const original = useRef(existing)
-  const [step, setStep] = useState<1 | 2>(1)
-  const [form, setForm] = useState<Partial<Camera>>(() =>
-    existing
-      ? existing
-      : blank(siteId),
-  )
-  const [username, setUsername] = useState('')
+  const draftKey = `safeact:draft:camera:${siteId}:${existing?.id ?? 'new'}`
+  const readCameraDraft = (): { form?: Partial<Camera>; username?: string; step?: number; setupId?: string } => {
+    try {
+      const raw = window.sessionStorage?.getItem(draftKey)
+      return raw ? (JSON.parse(raw) as { form?: Partial<Camera>; username?: string; step?: number; setupId?: string }) : {}
+    } catch {
+      return {}
+    }
+  }
+  const clearCameraDraft = () => {
+    try {
+      window.sessionStorage?.removeItem(draftKey)
+    } catch {
+      // ignore storage restriction
+    }
+  }
+  const [initialDraft] = useState(readCameraDraft)
+  const [setupId, setSetupId] = useState(existing?.id ?? initialDraft.setupId)
+  const [step, setStep] = useState<1 | 2>(initialDraft.step === 2 && !!setupId && initialDraft.form?.name?.trim() && initialDraft.form.zone?.trim() ? 2 : 1)
+  const [form, setForm] = useState<Partial<Camera>>(() => ({
+    ...(existing ? existing : blank(siteId)),
+    ...(initialDraft.form ?? {}),
+  }))
+  const [username, setUsername] = useState(initialDraft.username ?? '')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const dirty = existing
+    ? Boolean(
+        form.name !== existing.name
+        || form.zone !== existing.zone
+        || form.protocol !== existing.protocol
+        || form.host !== existing.host
+        || form.port !== existing.port
+        || form.streamUrl !== existing.streamUrl
+        || username.trim()
+        || password.trim(),
+      )
+    : Boolean(form.name?.trim() || form.zone?.trim() || form.host?.trim() || username.trim() || password.trim())
+
+  useEffect(() => { onDirtyChange?.(dirty); return () => onDirtyChange?.(false) }, [dirty, onDirtyChange])
+
+  useEffect(() => {
+    try {
+      if (!dirty) {
+        window.sessionStorage?.removeItem(draftKey)
+        return
+      }
+      // Never persist passwords in browser storage; store non-secret fields only.
+      window.sessionStorage?.setItem(draftKey, JSON.stringify({
+        step, setupId,
+        form: {
+          name: form.name,
+          zone: form.zone,
+          protocol: form.protocol,
+          host: form.host,
+          port: form.port,
+          streamUrl: form.streamUrl,
+          width: form.width,
+          height: form.height,
+          fps: form.fps,
+          codec: form.codec,
+          tags: form.tags,
+        },
+        username,
+      }))
+    } catch {
+      // ignore storage restriction
+    }
+  }, [dirty, draftKey, form, username, step, setupId])
+
+  useEffect(() => {
+    if (!dirty || busy) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [dirty, busy])
 
   const set = <K extends keyof Camera>(key: K, value: Camera[K] | undefined) => {
     setForm(previous => ({ ...previous, [key]: value }))
@@ -125,8 +197,32 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
     return errs.length === 0
   }
 
-  const goStep2 = () => {
-    if (validateStep1()) setStep(2)
+  const goStep2 = async () => {
+    if (busy || !validateStep1()) return
+    setBusy(true)
+    onBusyChange?.(true)
+    try {
+      const baseline = original.current ?? (setupId
+        ? (await services.cameras.list(siteId)).find(camera => camera.id === setupId)
+        : undefined)
+      if (setupId && (!baseline || (!existing && !baseline.setupIncomplete))) {
+        throw new Error('This setup changed. Open the camera from the inventory.')
+      }
+      const saved = await services.cameras.save({
+        ...(baseline ?? blank(siteId)),
+        id: baseline?.id ?? '', siteId, name: form.name!.trim(), zone: form.zone!.trim(),
+        setupIncomplete: baseline ? baseline.setupIncomplete : true,
+        health: baseline?.health ?? { lastSeen: '', fpsActual: 0, bitrateMbps: 0, dropRatePct: 0, uptime24hPct: 0 },
+      } as Camera, { create: !baseline, expected: baseline, setupOnly: true })
+      original.current = saved
+      setSetupId(saved.id)
+      setStep(2)
+    } catch (reason) {
+      setErrors([reason instanceof Error ? reason.message : 'Could not save camera setup.'])
+    } finally {
+      setBusy(false)
+      onBusyChange?.(false)
+    }
   }
 
   const normalizedPayload = (): Partial<Camera> => ({
@@ -152,6 +248,7 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     if (step === 1) {
       goStep2()
       return
@@ -160,26 +257,17 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
     const problems = validateCamera(payload)
     setErrors(problems)
     if (problems.length) return
+    if (!test?.ok) { setErrors(['Verify the camera connection before saving.']); return }
 
     setBusy(true)
     onBusyChange?.(true)
     try {
-      const cameras = await services.cameras.list(siteId)
-      const saved = cameras.find(camera => camera.id === payload.id)
-      if (payload.id && !saved) throw new Error('Camera record no longer exists.')
-      if (saved && JSON.stringify(saved) !== JSON.stringify(original.current)) {
-        throw new Error('Camera record was modified elsewhere. Reopen the editor and retry.')
-      }
       const name = payload.name!.trim()
-      if (
-        name.toLowerCase() !== saved?.name.trim().toLowerCase() &&
-        cameras.some(camera => camera.id !== payload.id && camera.name.trim().toLowerCase() === name.toLowerCase())
-      ) {
-        throw new Error('A camera with this name is already registered.')
-      }
-      const ids = cameras.map(camera => Number(camera.id.replace(/\D/g, '')) || 0)
-      const id = payload.id ?? `C-${String(Math.max(0, ...ids) + 1).padStart(2, '0')}`
-      const credentialsRef = username || password ? `secret:${siteId}:${id}` : payload.credentialsRef
+      const id = setupId
+      if (!id) throw new Error('Save camera setup first.')
+      const baseline = original.current ?? (await services.cameras.list(siteId)).find(camera => camera.id === id)
+      if (!baseline || (!existing && !baseline.setupIncomplete)) throw new Error('Camera setup changed. Reopen the camera from inventory.')
+      const credentialsRef = username || password ? `secret:${siteId}:${id || 'pending'}` : payload.credentialsRef
       const health = payload.health ?? {
         lastSeen: new Date().toISOString(),
         fpsActual: 0,
@@ -187,16 +275,24 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
         dropRatePct: 0,
         uptime24hPct: 0,
       }
-      const updatedCamera = await services.cameras.save({
-        ...(payload as Camera),
-        name,
-        zone: payload.zone!.trim(),
-        id,
-        siteId,
-        credentialsRef,
-        health,
-      })
+      const updatedCamera = await services.cameras.save(
+        {
+          ...(payload as Camera),
+          name,
+          zone: payload.zone!.trim(),
+          id,
+          siteId,
+          credentialsRef,
+          status: existing?.status === 'disabled' ? 'disabled' : 'online',
+          lifecycleState: 'active',
+          setupIncomplete: false,
+          failureReason: undefined,
+          health,
+        },
+        { expected: baseline },
+      )
       notify('success', `Camera ${updatedCamera.name} saved in this browser.`)
+      clearCameraDraft()
       onSaved(updatedCamera)
     } catch (reason) {
       setErrors([reason instanceof Error ? reason.message : 'Unable to save camera configuration.'])
@@ -222,8 +318,8 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
             {step > 1 ? <CheckCircle2 size={14} aria-hidden="true" /> : '1'}
           </span>
           <span className="cr-step-text">
-            <strong>Location &amp; Identity</strong>
-            <small>Asset name and plant zone</small>
+            <strong>Camera setup</strong>
+
           </span>
         </button>
 
@@ -232,21 +328,23 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
         <button
           type="button"
           className={`cr-step-item ${step === 2 ? 'active' : ''}`}
+          disabled={!form.name?.trim() || !form.zone?.trim() || busy}
           onClick={goStep2}
         >
           <span className="cr-step-num">2</span>
           <span className="cr-step-text">
-            <strong>Network &amp; Stream Credentials</strong>
-            <small>Protocol, host endpoint, and verification</small>
+            <strong>Camera configuration</strong>
+
           </span>
         </button>
+        <button type="button" className="cr-step-item" disabled>3 · Model selection</button>
       </nav>
 
       {step === 1 ? (
-        <div className="cr-step-card">
+        <fieldset disabled={busy} className="cr-step-card">
           <div className="field-grid">
             <label>
-              Camera Name
+              Camera name
               <input
                 value={form.name ?? ''}
                 onChange={event => set('name', event.target.value)}
@@ -255,7 +353,7 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
               />
             </label>
             <label>
-              Plant Zone / Work Area
+              Zone
               <input
                 list="cr-zone-options"
                 value={form.zone ?? ''}
@@ -267,9 +365,9 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
               </datalist>
             </label>
           </div>
-        </div>
+        </fieldset>
       ) : (
-        <div className="cr-step-card">
+        <fieldset disabled={busy} className="cr-step-card">
           <div className="field-grid">
             <label>
               Stream Protocol
@@ -299,7 +397,7 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
               />
             </label>
             <label className="wide">
-              Stream Endpoint URI
+              {form.protocol === 'file' ? 'File path' : form.protocol === 'usb' ? 'Device path' : 'Stream URL'}
               <input
                 value={form.streamUrl ?? ''}
                 onChange={event => set('streamUrl', event.target.value)}
@@ -308,11 +406,11 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
             </label>
             <label>
               Username
-              <input autoComplete="off" value={username} onChange={event => setUsername(event.target.value)} />
+              <input autoComplete="off" value={username} onChange={event => { setTest(null); setUsername(event.target.value) }} />
             </label>
             <label>
               Password
-              <input type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} />
+              <input type="password" autoComplete="new-password" value={password} onChange={event => { setTest(null); setPassword(event.target.value) }} />
             </label>
           </div>
 
@@ -327,7 +425,7 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
               </span>
             )}
           </div>
-        </div>
+        </fieldset>
       )}
 
       {errors.length > 0 && (
@@ -337,7 +435,7 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
       )}
 
       <div className="cr-step-footer">
-        <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => { if (!dirty || window.confirm('Discard camera changes?')) { clearCameraDraft(); onCancel() } }}>
           Cancel
         </button>
         <div className="cr-step-footer-right">
@@ -347,13 +445,13 @@ export function CameraEditor({ siteId, existing, onSaved, onCancel, onBusyChange
             </button>
           )}
           {step === 1 ? (
-            <button type="button" className="btn" onClick={goStep2}>
-              <span>Next: Network Setup</span>
+            <button key="next" type="button" className="btn" disabled={busy || !form.name?.trim() || !form.zone?.trim()} onClick={goStep2}>
+              <span>Save setup and continue</span>
               <ArrowRight size={14} aria-hidden="true" />
             </button>
           ) : (
-            <button type="submit" className="btn" disabled={busy}>
-              {existing ? 'Save Changes' : 'Register Camera'}
+            <button key="save" type="submit" className="btn" disabled={busy || !test?.ok}>
+              {'Save configuration and select models'}
             </button>
           )}
         </div>

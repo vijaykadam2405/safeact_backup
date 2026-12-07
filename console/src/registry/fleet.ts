@@ -15,6 +15,8 @@ export interface PlantSummary {
   name: string
   city: string
   state: string
+  /** Optional street address or industrial estate / landmark for exact site location. */
+  address?: string
   /** Decimal degrees. Drives the map, which projects them directly. */
   lat: number
   lon: number

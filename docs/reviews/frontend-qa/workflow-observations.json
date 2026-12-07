@@ -1,0 +1,29 @@
+[
+ [
+  "Model details editable fields after Edit registry details",
+  17
+ ],
+ [
+  "Camera deep link, empty next, then valid step one",
+  [
+   "1\nLocation & Identity\nAsset name and plant zone\n2\nNetwork & Stream Credentials\nProtocol, host endpoint, and verification",
+   "1\nLocation & Identity\nAsset name and plant zone\n2\nNetwork & Stream Credentials\nProtocol, host endpoint, and verification\nCamera Name\nPlant Zone / Work Area\nCamera name is required.\nWork area / zone is required.\nCancel\nNext: Network Setup",
+   "Location & Identity\nAsset name and plant zone\n2\nNetwork & Stream Credentials\nProtocol, host endpoint, and verification\nStream Protocol\nRTSP\nONVIF\nHTTP MJPEG\nWebRTC\nUSB / Local Device\nRecorded File\nIP Address / Hostname\nPort\nStream Endpoint URI\nUsername\nPassword\nVerify Connection\nCancel\nBack\nRegister Camera"
+  ]
+ ],
+ [
+  "Registration and optional category",
+  "Back to Model registry\nRegister new model\n\nAdd an AI model or rule to the fleet catalog with its architecture, licence, artefacts, and class vocabulary.\n\nCancel\nRegister model\nLicence preview\nGenerated ID slug\nEstimated GPU cost\nClasses & modules\nModel identity, licence & build artefacts\nCore registry catalog specification\nModel name\nVersion\nOperational status\nSelect status\nReady to deploy (exported)\nRunning (deployed)\nNeeds export (trained)\nDegraded\nNot built (absent)\nCommercial licence\nSelect licence\nApache-2.0 (Shippable)\nMIT (Shippable)\nBSD-3-Clause (Shippable)\nCC BY 4.0 (Shippable)\nAGPL-3.0 (Restricted)\nResearch only (Restricted)\nUnlicensed\nArchitecture\nInference runtime kind\nSelect runtime kind\nBox detector\nOriented-box detector\nRegion classifier\nTiled patch classifier\nKeypoint geometry\nSequence recogniser\nSymbol decoder\nCascade\nRule over tracks\nGeometric rule\nRegistry note\nMain module (one sub-model belongs to one module only)\nAccess & ANPR\nPPE & Personnel\nIndustrial Vehicles\nSurface & Weld Defects\nInstrument Reading\nMetrology\nStandalone (no module)\nWeights checkpoint\nONNX export\nTensorRT engine\nCompute host\nSupported detection classes\nAdd at least one output class label\nAdd detection class\nRegistration summary\nVerify before adding to catalog\nRuntime I/O\nBadge preview\nCancel\nRegister model"
+ ],
+ [
+  "Dirty registration after Cancel and reopening",
+  ""
+ ],
+ [
+  "Touch-only registration info icon after tap",
+  {
+   "opacity": "0",
+   "visibility": "hidden"
+  }
+ ]
+]

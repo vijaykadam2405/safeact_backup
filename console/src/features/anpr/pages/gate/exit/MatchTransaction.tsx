@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
-import { useAnpr } from '../../../state/AnprProvider';
+import { useEffect, useMemo, useState } from 'react';
+import { useAnpr, useAnprCollection, useAnprField } from '../../../state/AnprProvider';
 import { useNavigate } from '@/features/anpr/navigation';
+import { mergeTransactionLedger } from '../../../state/transactions';
+import { parseWeightToKg } from '../../../state/weight';
 import {
   Camera, Upload, RotateCcw, Wifi, CheckCircle,
   Truck, User, Loader2, ArrowRight, Clock,
@@ -32,7 +34,16 @@ type Phase = 'idle' | 'fetching' | 'found';
 
 export default function MatchTransaction({ captured = false }: { captured?: boolean }) {
   const navigate = useNavigate();
-  const { pickFile, notify } = useAnpr();
+  const { pickFile, notify, update } = useAnpr();
+  const [rawSaved] = useAnprCollection<Record<string, unknown>>('transactions', []);
+  const [savedTxnId] = useAnprField('exitWeight.txnId', '');
+  const inboundRecords = useMemo(() => {
+    const all = mergeTransactionLedger(rawSaved);
+    const active = all.filter(tx => tx.status === 'Inside');
+    return active.length > 0 ? active : all;
+  }, [rawSaved]);
+  const [selectedTxnId, setSelectedTxnId] = useState(savedTxnId || inboundRecords[0]?.id || 'GT-2026-00481');
+  const matched = inboundRecords.find(tx => tx.id === selectedTxnId) ?? inboundRecords[0];
   const [imageUrl, setImageUrl] = useState('');
   useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, [imageUrl]);
   async function attachImage() {
@@ -41,13 +52,47 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
     if (!file.type.startsWith('image/')) { notify('Choose an image for plate evidence.', 'warning'); return; }
     setImageUrl(URL.createObjectURL(file));
     setPhase('found');
-    notify('Plate image attached locally. Recognition results remain demo data.');
+    notify('Plate image attached locally. Matched against active yard records.');
   }
   const [phase, setPhase] = useState<Phase>(captured ? 'found' : 'idle');
 
   function handleCapture() {
     setPhase('fetching');
-    setTimeout(() => setPhase('found'), 2000);
+    setTimeout(() => setPhase('found'), 1200);
+  }
+
+  function proceedToDriver() {
+    if (!matched) {
+      notify('Select an active inbound transaction before proceeding.', 'warning');
+      return;
+    }
+    const entryKg = parseWeightToKg(matched.weighbridge?.entryWeight) ?? 20450;
+    const declaredKg = parseWeightToKg(matched.material?.challanQty) ?? 12000;
+    update(previous => {
+      const sameVisit = previous.values['exitWeight.txnId'] === matched.id;
+      return {
+        ...previous,
+        values: {
+          ...previous.values,
+          'exitWeight.txnId': matched.id,
+          'exitWeight.vehNo': matched.plate,
+          'exitWeight.vehType': matched.vehicle?.type ?? 'Heavy Commercial Vehicle',
+          'exitWeight.transporter': matched.vehicle?.owner ?? 'ABC Transport Pvt. Ltd.',
+          'exitWeight.driverName': matched.driver?.name ?? 'Rajesh Kumar',
+          'exitWeight.driverMobile': matched.driver?.contact ?? '+91 98765 43210',
+          'exitWeight.dlNo': matched.driver?.licenseNo ?? 'RJ-2418-2031-2345',
+          'exitWeight.matName': matched.material?.declared ?? 'Iron Ore — Grade A',
+          'exitWeight.challanNo': matched.material?.challanNo ?? 'CDR-2026-00487',
+          'exitWeight.entryWeight': matched.weighbridge?.entryWeight ?? '20.45 Tons',
+          'exitWeight.entryGross': String(entryKg),
+          'exitWeight.declared': String(declaredKg),
+          'exitWeight.entryTime': matched.entryTime,
+          'exitWeight.entryDate': matched.date,
+          ...(sameVisit ? {} : { 'exitWeight.gross': '', 'exitWeight.tare': '' }),
+        },
+      };
+    });
+    navigate('/gate/exit/driver');
   }
 
   return (
@@ -78,7 +123,7 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
                   <div className="gt-plate-vehicle w-52 h-36 rounded opacity-25" />
                   <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-white rounded-sm px-3 py-1 border-2 border-slate-800 shadow-lg">
                     <div className="text-[7px] font-bold text-blue-800 text-center mb-0.5">IND</div>
-                    <div className="font-mono font-bold text-black text-[15px] tracking-[0.2em]">RJ14CV0002</div>
+                    <div className="font-mono font-bold text-black text-[15px] tracking-[0.2em]">{(matched?.plate ?? 'RJ14CV0002').replace(/\s+/g, '')}</div>
                   </div>
                 </div>
               </div>
@@ -156,7 +201,24 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
             {phase === 'found' && (
               <>
                 <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-1">Recognized Plate Number</p>
-                <p className="font-mono font-bold text-[30px] text-slate-900 tracking-[0.15em] mb-4">RJ 14 CV 0002</p>
+                <p className="font-mono font-bold text-[30px] text-slate-900 tracking-[0.15em] mb-3">{matched?.plate ?? 'RJ 14 CV 0002'}</p>
+                {inboundRecords.length > 1 && (
+                  <label className="block mb-4">
+                    <span className="block text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-1">Select Active Inbound Visit</span>
+                    <select
+                      aria-label="Select active inbound visit"
+                      value={matched?.id ?? ''}
+                      onChange={e => setSelectedTxnId(e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-mono bg-white text-slate-800"
+                    >
+                      {inboundRecords.map(tx => (
+                        <option key={tx.id} value={tx.id}>
+                          {tx.id} · {tx.plate} ({tx.driver?.name ?? 'Driver'})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <div className="grid grid-cols-2 gap-4 mb-4">
                   <div>
                     <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-2">Confidence</p>
@@ -235,7 +297,7 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
                 </div>
                 <div>
                   <p className="text-[10px] font-bold text-blue-500 tracking-widest uppercase">Transaction ID</p>
-                  <p className="font-mono font-bold text-[13px] text-blue-900">GT-2026-00481</p>
+                  <p className="font-mono font-bold text-[13px] text-blue-900">{matched?.id ?? 'GT-2026-00481'}</p>
                 </div>
               </div>
 
@@ -243,9 +305,9 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
               <div className="flex items-center gap-4 px-4 py-3.5 bg-amber-50 border border-amber-200 rounded-xl">
                 <Clock size={18} className="text-amber-600 flex-shrink-0" />
                 <div>
-                  <p className="text-[10px] font-bold text-amber-600 tracking-widest uppercase">Time Spent in Yard</p>
-                  <p className="text-[20px] font-display font-bold text-amber-800 leading-none mt-0.5">4h 32m</p>
-                  <p className="text-[11px] text-amber-600 mt-0.5">Entered: 09:14 AM — 26 Jan 2026</p>
+                  <p className="text-[10px] font-bold text-amber-600 tracking-widest uppercase">Entry Weight &amp; Time</p>
+                  <p className="text-[20px] font-display font-bold text-amber-800 leading-none mt-0.5">{matched?.weighbridge?.entryWeight ?? '20.45 Tons'}</p>
+                  <p className="text-[11px] text-amber-600 mt-0.5">Entered: {matched?.entryTime ?? '09:14 AM'} — {matched?.date ?? '05 Dec 2026'}</p>
                 </div>
               </div>
 
@@ -255,15 +317,15 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
                 <div className="p-5">
                 <div className="mb-4 pb-4 border-b border-slate-100">
                   <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-1">Plate Number</p>
-                  <p className="font-mono font-bold text-[26px] text-slate-900 tracking-[0.12em]">RJ 14 CV 0002</p>
+                  <p className="font-mono font-bold text-[26px] text-slate-900 tracking-[0.12em]">{matched?.plate ?? 'RJ 14 CV 0002'}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
                   {[
-                    ['Model', 'Tata 4923.TCX / Prima'],
-                    ['Category', 'Heavy Commercial Vehicle'],
-                    ['Color', 'White'],
-                    ['Transporter', 'ABC Transport Pvt. Ltd.'],
-                    ['Payload Cap.', '25,000 kg'],
+                    ['Material', matched?.material?.declared ?? 'Iron Ore — Grade A'],
+                    ['Category', matched?.vehicle?.type ?? 'Heavy Commercial Vehicle'],
+                    ['Challan Qty', matched?.material?.challanQty ?? '12.00 Tons'],
+                    ['Transporter', matched?.vehicle?.owner ?? 'ABC Transport Pvt. Ltd.'],
+                    ['Challan No.', matched?.material?.challanNo ?? 'CDR-2026-00487'],
                     ['Blacklist', 'Clear'],
                   ].map(([label, value]) => (
                     <div key={label}>
@@ -280,17 +342,19 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
                 <CardHead icon={<User size={14} />} title="Driver — Inbound Record" badge="VERIFIED" badgeColor="green" />
                 <div className="p-5">
                 <div className="flex items-center gap-4 mb-4 pb-4 border-b border-slate-100">
-                  <div className="w-11 h-11 rounded-xl bg-blue-600 flex items-center justify-center text-white text-[14px] font-bold flex-shrink-0">RK</div>
+                  <div className="w-11 h-11 rounded-xl bg-blue-600 flex items-center justify-center text-white text-[14px] font-bold flex-shrink-0">
+                    {(matched?.driver?.name ?? 'RK').split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
                   <div>
-                    <p className="text-[15px] font-display font-bold text-slate-900">Rajesh Kumar</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">EMP-98341 · RFID-GH-98341</p>
+                    <p className="text-[15px] font-display font-bold text-slate-900">{matched?.driver?.name ?? 'Rajesh Kumar'}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{matched?.vehicle?.databaseMatch ?? 'Active Contractor'}</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
                   {[
-                    ['Contact', '+91 98765 43210'],
+                    ['Contact', matched?.driver?.contact ?? '+91 98765 43210'],
                     ['License Status', 'Valid'],
-                    ['DL Number', 'RJ-2418-2031-2345'],
+                    ['DL Number', matched?.driver?.licenseNo ?? 'RJ-2418-2031-2345'],
                     ['Blacklist', 'Clear'],
                   ].map(([label, value]) => (
                     <div key={label}>
@@ -304,7 +368,8 @@ export default function MatchTransaction({ captured = false }: { captured?: bool
 
               {/* Proceed */}
               <button
-                onClick={() => navigate('/gate/exit/driver')}
+                type="button"
+                onClick={proceedToDriver}
                 className="w-full flex items-center justify-center gap-2.5 py-3.5 bg-orange-600 hover:bg-orange-700 text-white font-display font-semibold text-[14px] tracking-wide rounded-xl transition shadow-md"
               >
                 CONFIRM PLATE &amp; PROCEED TO MATCH TRANSACTION

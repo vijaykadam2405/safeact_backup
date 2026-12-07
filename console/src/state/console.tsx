@@ -6,9 +6,8 @@ import { readJson, writeJson } from '@/lib/storage'
 import { loadConfiguration, PLANT_CONFIGURATION_CHANGED, PLANT_CONFIGURATION_PREFIX, type Assignment, type Configuration, type Enabled } from './plantConfiguration'
 import { getPlant, plantFixtures } from '@/data/plants'
 import { useSession } from '@/auth/SessionProvider'
-import { services } from '@/services'
 import { useAssignments, useCameras, useModelDefinitions } from '@/hooks/data'
-import { cameraCompatibility, moduleAssignment, type Camera } from '@/domain/camera'
+import { moduleAssignment, type Camera } from '@/domain/camera'
 
 interface ConsoleState {
   siteId: string
@@ -23,7 +22,6 @@ interface ConsoleState {
   enabled: Enabled
   toggleCapability: (moduleId: string, capId: string) => void
   assignment: Assignment
-  toggleCamera: (moduleId: string, cameraId: string) => void
   load: PlantLoad
 }
 
@@ -42,14 +40,36 @@ export function ConsoleProvider({ siteId, children }: { siteId: string; children
   const definitions = useModelDefinitions()
   const cameras = useMemo(() => (registered.data ?? []).map(toCameraDef), [registered.data])
   const { enabled, liveFps } = configuration
-  // A camera runs a module when a model of that module is assigned to it. Cameras that no longer exist are ignored.
+  // A camera runs a module when online/degraded (not disabled/offline) and has at least one active detection class (or classless rule model).
   const assignment = useMemo(() => {
-    const known = new Set(cameras.map(camera => camera.id))
-    const derived = moduleAssignment(assigned.data ?? [], Object.fromEntries((definitions.data ?? []).map(def => [def.id, def.moduleIds])), siteId)
-    return Object.fromEntries(RESOLVED_MODULES.map(module => [module.id, (derived[module.id] ?? []).filter(id => known.has(id))]))
-  }, [assigned.data, definitions.data, cameras, siteId])
+    const activeCameras = new Set((registered.data ?? []).filter(c => c.status !== 'disabled' && c.status !== 'offline').map(c => c.id))
+    const defsById = new Map((definitions.data ?? []).map(def => [def.id, def]))
+    const activeAsgs = (assigned.data ?? []).filter(record => {
+      const mId = record.instanceId.startsWith(`${siteId}:`) ? record.instanceId.slice(siteId.length + 1) : record.instanceId
+      const def = defsById.get(mId)
+      return !def?.classes.length || record.enabledClasses.length > 0
+    })
+    const derived = moduleAssignment(activeAsgs, Object.fromEntries((definitions.data ?? []).map(def => [def.id, def.moduleIds])), siteId)
+    return Object.fromEntries(RESOLVED_MODULES.map(module => [module.id, (derived[module.id] ?? []).filter(id => activeCameras.has(id))]))
+  }, [assigned.data, definitions.data, registered.data, siteId])
   const appliance = APPLIANCES.find(item => item.id === configuration.applianceId) ?? APPLIANCES[0]
   const admin = isAdmin(siteId)
+  useEffect(() => {
+    const key = `${PLANT_CONFIGURATION_PREFIX}${siteId}`
+    const syncExternal = () => {
+      const fresh = loadConfiguration(siteId)
+      setConfiguration(prev => (JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh))
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === key) syncExternal()
+    }
+    window.addEventListener(PLANT_CONFIGURATION_CHANGED, syncExternal)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener(PLANT_CONFIGURATION_CHANGED, syncExternal)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [siteId])
   useEffect(() => {
     if (!admin) return
     const key = `${PLANT_CONFIGURATION_PREFIX}${siteId}`
@@ -67,18 +87,6 @@ export function ConsoleProvider({ siteId, children }: { siteId: string; children
       const capability = RESOLVED_MODULES.find(item => item.id === moduleId)?.capabilities.find(item => item.id === capId)
       if (!admin || capability?.availability !== 'available') return
       setConfiguration(previous => ({ ...previous, enabled: { ...previous.enabled, [moduleId]: { ...previous.enabled[moduleId], [capId]: !previous.enabled[moduleId]?.[capId] } } }))
-    },
-    toggleCamera: (moduleId, cameraId) => {
-      const camera = registered.data?.find(item => item.id === cameraId)
-      if (!admin || !camera || !RESOLVED_MODULES.some(item => item.id === moduleId)) return
-      const models = (definitions.data ?? []).filter(def => def.moduleIds.includes(moduleId))
-      if (assignment[moduleId]?.includes(cameraId)) {
-        // Taking a module off a camera removes that module's models from it.
-        void Promise.all(models.map(def => services.cameras.removeAssignment(siteId, cameraId, `${siteId}:${def.id}`, moduleId))).then(() => assigned.reload())
-        return
-      }
-      const usable = models.filter(def => def.status !== 'absent' && def.classes.length && cameraCompatibility(camera, def).ok)
-      void Promise.all(usable.map(def => services.cameras.saveAssignment(siteId, { cameraId, instanceId: `${siteId}:${def.id}`, moduleId, enabledClasses: def.classes.filter(item => item.enabled).map(item => item.id), thresholdOverrides: {} }))).then(() => assigned.reload())
     },
   }}>{children}</Context.Provider>
 }

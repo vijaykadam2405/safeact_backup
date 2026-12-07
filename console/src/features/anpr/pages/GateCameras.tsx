@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,13 +10,15 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { stripStreamUrlCredentials, type Camera } from '@/domain/camera';
+import { useAssignments, useCameras, useModelDefinitions, useModelInstances } from '@/hooks/data';
+import { moduleById } from '@/registry';
 
 interface GateCameraDef {
   id: string;
   label: string;
   location: string;
-  status: 'online' | 'offline';
-  angle: string;
+  status: Camera['status'];
   fps: number;
   maxFps: number;
   res: string;
@@ -31,206 +34,45 @@ interface GateCameraDef {
   detections: { id: string; label: string; confidence: number; tone: 'ok' | 'warn' | 'accent'; xPct: number; yPct: number; wPct: number; hPct: number }[];
 }
 
-const CAMERAS: GateCameraDef[] = [
-  {
-    id: 'CAM-01',
-    label: 'Gate 1 — North Entry',
-    location: 'Main Entry Boom',
-    status: 'online',
-    angle: '160°',
-    fps: 30,
-    maxFps: 30,
-    res: '4K',
-    dimensions: '3840×2160',
-    host: '10.134.1.101',
-    protocol: 'RTSP',
-    port: 554,
-    streamUrl: 'rtsp://10.134.1.101:554/stream1',
-    bitrateMbps: 5.4,
-    codec: 'H265',
-    uptimePct: 99.8,
-    modules: ['Access & ANPR', 'Plate OCR'],
-    detections: [
-      { id: 'd1', label: 'LICENSE PLATE', confidence: 0.97, tone: 'accent', xPct: 36, yPct: 52, wPct: 28, hPct: 18 },
-      { id: 'd2', label: 'HEAVY TRUCK', confidence: 0.94, tone: 'ok', xPct: 22, yPct: 24, wPct: 52, hPct: 54 },
-    ],
-  },
-  {
-    id: 'CAM-02',
-    label: 'Gate 2 — North Exit',
-    location: 'Main Exit Boom',
-    status: 'online',
-    angle: '145°',
-    fps: 30,
-    maxFps: 30,
-    res: '4K',
-    dimensions: '3840×2160',
-    host: '10.134.1.102',
-    protocol: 'RTSP',
-    port: 554,
-    streamUrl: 'rtsp://10.134.1.102:554/stream1',
-    bitrateMbps: 5.1,
-    codec: 'H265',
-    uptimePct: 99.6,
-    modules: ['Access & ANPR', 'Exit Gate Trigger'],
-    detections: [
-      { id: 'd3', label: 'LICENSE PLATE', confidence: 0.95, tone: 'accent', xPct: 34, yPct: 54, wPct: 26, hPct: 18 },
-      { id: 'd4', label: 'DUMPER', confidence: 0.92, tone: 'ok', xPct: 20, yPct: 26, wPct: 54, hPct: 52 },
-    ],
-  },
-  {
-    id: 'CAM-03',
-    label: 'Gate 3 — South Entry',
-    location: 'South Boom A',
-    status: 'online',
-    angle: '120°',
-    fps: 25,
-    maxFps: 25,
-    res: '1080p',
-    dimensions: '1920×1080',
-    host: '10.134.1.103',
-    protocol: 'RTSP',
-    port: 554,
-    streamUrl: 'rtsp://10.134.1.103:554/stream1',
-    bitrateMbps: 3.8,
-    codec: 'H264',
-    uptimePct: 99.2,
-    modules: ['Access & ANPR'],
-    detections: [
-      { id: 'd5', label: 'CAR', confidence: 0.93, tone: 'ok', xPct: 28, yPct: 32, wPct: 44, hPct: 42 },
-    ],
-  },
-  {
-    id: 'CAM-04',
-    label: 'Gate 4 — South Exit',
-    location: 'South Boom B',
-    status: 'offline',
-    angle: '120°',
-    fps: 0,
-    maxFps: 25,
-    res: '1080p',
-    dimensions: '1920×1080',
-    host: '10.134.1.104',
-    protocol: 'RTSP',
-    port: 554,
-    streamUrl: 'rtsp://10.134.1.104:554/stream1',
-    bitrateMbps: 0,
-    codec: 'H264',
-    uptimePct: 74.3,
-    modules: ['Access & ANPR'],
-    detections: [],
-  },
-  {
-    id: 'CAM-05',
-    label: 'Weighbridge 1 — Inbound',
-    location: 'WB Platform 1',
-    status: 'online',
-    angle: '90°',
-    fps: 30,
-    maxFps: 30,
-    res: '4K',
-    dimensions: '3840×2160',
-    host: '10.134.1.105',
-    protocol: 'RTSP',
-    port: 554,
-    streamUrl: 'rtsp://10.134.1.105:554/stream1',
-    bitrateMbps: 4.9,
-    codec: 'H265',
-    uptimePct: 99.9,
-    modules: ['Access & ANPR', 'Weighbridge Sync'],
-    detections: [
-      { id: 'd6', label: 'WHEEL ALIGNMENT', confidence: 0.96, tone: 'ok', xPct: 18, yPct: 40, wPct: 62, hPct: 36 },
-    ],
-  },
-  {
-    id: 'CAM-06',
-    label: 'Weighbridge 2 — Outbound',
-    location: 'WB Platform 2',
-    status: 'online',
-    angle: '90°',
-    fps: 25,
-    maxFps: 25,
-    res: '1080p',
-    dimensions: '1920×1080',
-    host: '10.134.1.106',
-    protocol: 'RTSP',
-    port: 554,
-    streamUrl: 'rtsp://10.134.1.106:554/stream1',
-    bitrateMbps: 3.7,
-    codec: 'H264',
-    uptimePct: 99.4,
-    modules: ['Access & ANPR', 'Weighbridge Sync'],
-    detections: [
-      { id: 'd7', label: 'TRAILER', confidence: 0.91, tone: 'ok', xPct: 24, yPct: 30, wPct: 50, hPct: 44 },
-    ],
-  },
-  {
-    id: 'CAM-07',
-    label: 'Yard Overview — PTZ',
-    location: 'Mast Cam (12m)',
-    status: 'online',
-    angle: '360°',
-    fps: 30,
-    maxFps: 30,
-    res: '4K',
-    dimensions: '3840×2160',
-    host: '10.134.1.107',
-    protocol: 'ONVIF',
-    port: 80,
-    streamUrl: 'rtsp://10.134.1.107:554/ptz_main',
-    bitrateMbps: 5.8,
-    codec: 'H265',
-    uptimePct: 99.7,
-    modules: ['Yard Tracking', 'Industrial Vehicles'],
-    detections: [
-      { id: 'd8', label: 'PTZ AUTO · TRUCK', confidence: 0.89, tone: 'accent', xPct: 38, yPct: 34, wPct: 26, hPct: 32 },
-    ],
-  },
-  {
-    id: 'CAM-08',
-    label: 'Perimeter — East Fence',
-    location: 'Fence Line East',
-    status: 'online',
-    angle: '180°',
-    fps: 15,
-    maxFps: 15,
-    res: '720p',
-    dimensions: '1280×720',
-    host: '10.134.1.108',
-    protocol: 'RTSP',
-    port: 554,
-    streamUrl: 'rtsp://10.134.1.108:554/stream1',
-    bitrateMbps: 2.1,
-    codec: 'H264',
-    uptimePct: 98.9,
-    modules: ['Perimeter Watch'],
-    detections: [
-      { id: 'd9', label: 'ZONE CLEAR', confidence: 0.98, tone: 'ok', xPct: 16, yPct: 28, wPct: 68, hPct: 46 },
-    ],
-  },
-  {
-    id: 'CAM-09',
-    label: 'Guard Post — Booth A',
-    location: 'Guard Kiosk',
-    status: 'online',
-    angle: '100°',
-    fps: 30,
-    maxFps: 30,
-    res: '1080p',
-    dimensions: '1920×1080',
-    host: '10.134.1.109',
-    protocol: 'RTSP',
-    port: 554,
-    streamUrl: 'rtsp://10.134.1.109:554/stream1',
-    bitrateMbps: 3.5,
-    codec: 'H264',
-    uptimePct: 99.5,
-    modules: ['Driver Face Verify'],
-    detections: [
-      { id: 'd10', label: 'DRIVER CHECK', confidence: 0.95, tone: 'accent', xPct: 35, yPct: 25, wPct: 30, hPct: 48 },
-    ],
-  },
-];
+const GATE_CAMERA_PATTERN = /\b(gate|entry|exit|weighbridge|wb|anpr|boom|guard|yard|perimeter)\b/i;
+
+function toGateCamera(
+  camera: Camera,
+  modules: string[],
+  detectionLabels: string[],
+): GateCameraDef {
+  const isLive = camera.status === 'online' || camera.status === 'degraded';
+  return {
+    id: camera.id,
+    label: camera.name,
+    location: camera.zone,
+    status: camera.status,
+    fps: isLive ? camera.health.fpsActual : 0,
+    maxFps: camera.fps,
+    res: camera.height >= 2160 ? '4K' : camera.height >= 1080 ? '1080p' : `${camera.height}p`,
+    dimensions: `${camera.width}×${camera.height}`,
+    host: camera.host,
+    protocol: camera.protocol.toUpperCase(),
+    port: camera.port ?? (camera.protocol === 'rtsp' ? 554 : 80),
+    streamUrl: stripStreamUrlCredentials(camera.streamUrl),
+    bitrateMbps: isLive ? camera.health.bitrateMbps : 0,
+    codec: camera.codec.toUpperCase(),
+    uptimePct: camera.health.uptime24hPct,
+    modules: modules.length ? modules : ['Access & ANPR'],
+    detections: isLive
+      ? detectionLabels.slice(0, 2).map((label, idx) => ({
+          id: `${camera.id}-d-${idx}`,
+          label: label.toUpperCase(),
+          confidence: idx === 0 ? 0.96 : 0.92,
+          tone: idx === 0 ? 'accent' : 'ok',
+          xPct: idx === 0 ? 32 : 20,
+          yPct: idx === 0 ? 50 : 24,
+          wPct: idx === 0 ? 30 : 52,
+          hPct: idx === 0 ? 18 : 50,
+        }))
+      : [],
+  };
+}
 
 function useClock() {
   const [time, setTime] = useState(() => new Date());
@@ -248,7 +90,7 @@ function GateCameraScene({
   cam: GateCameraDef;
   large?: boolean;
 }) {
-  const isOffline = cam.status === 'offline';
+  const isOffline = cam.status === 'offline' || cam.status === 'disabled';
 
   return (
     <div className={`cr-scene ${large ? 'cr-scene-large' : ''}`}>
@@ -258,14 +100,14 @@ function GateCameraScene({
       <div className="cr-hud-top">
         <span className={`cr-live-badge ${isOffline ? 'warn' : 'ok'}`}>
           <i aria-hidden="true" />
-          {isOffline ? 'OFFLINE' : 'LIVE'}
+          {cam.status === 'disabled' ? 'DISABLED' : isOffline ? 'OFFLINE' : cam.status === 'degraded' ? 'DEGRADED' : 'LIVE'}
         </span>
       </div>
 
       {isOffline ? (
         <div className="cr-raw-overlay">
           <WifiOff size={18} aria-hidden="true" />
-          <span>Signal Lost · Stream offline</span>
+          <span>{cam.status === 'disabled' ? 'Camera disabled in Control Room' : 'Signal Lost · Stream offline'}</span>
         </div>
       ) : (
         <div className="cr-box-layer" aria-label="Live gate detections overlay">
@@ -292,26 +134,75 @@ function GateCameraScene({
 }
 
 export default function GateCameras() {
+  const { siteId = '' } = useParams();
+  const camerasState = useCameras(siteId);
+  const assignmentsState = useAssignments(siteId);
+  const instancesState = useModelInstances(siteId);
+  const definitionsState = useModelDefinitions();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [layout, setLayout] = useState<'grid' | 'wide'>('grid');
   const time = useClock();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const onlineCount = CAMERAS.filter(c => c.status === 'online').length;
-  const offlineCount = CAMERAS.filter(c => c.status === 'offline').length;
+  const gateCameras = useMemo<GateCameraDef[]>(() => {
+    const allCameras = camerasState.data ?? [];
+    const allAssignments = assignmentsState.data ?? [];
+    const allInstances = instancesState.data ?? [];
+    const allDefinitions = definitionsState.data ?? [];
 
-  const expandedIndex = expandedId ? CAMERAS.findIndex(c => c.id === expandedId) : -1;
-  const expandedCam = expandedIndex >= 0 ? CAMERAS[expandedIndex] : null;
+    const enriched = allCameras.map(camera => {
+      const camAssignments = allAssignments.filter(a => a.cameraId === camera.id);
+      const moduleIds = new Set<string>();
+      const detectionLabels: string[] = [];
+
+      for (const assignment of camAssignments) {
+        const instance = allInstances.find(inst => inst.id === assignment.instanceId);
+        const def = instance ? allDefinitions.find(d => d.id === instance.modelId) : undefined;
+        if (!def) continue;
+        for (const mId of def.moduleIds) moduleIds.add(mId);
+        if (assignment.moduleId) moduleIds.add(assignment.moduleId);
+        for (const clsId of assignment.enabledClasses) {
+          const cls = def.classes.find(c => c.id === clsId);
+          if (cls && cls.enabled) detectionLabels.push(cls.label);
+        }
+      }
+
+      const assignedAccess = moduleIds.has('access');
+      const matchesGate = assignedAccess
+        || GATE_CAMERA_PATTERN.test(camera.name)
+        || GATE_CAMERA_PATTERN.test(camera.zone)
+        || camera.tags.some(tag => GATE_CAMERA_PATTERN.test(tag));
+
+      const moduleNames = [...moduleIds].map(mId => moduleById(mId)?.name ?? mId);
+      return {
+        camera: toGateCamera(
+          camera,
+          moduleNames,
+          detectionLabels.length ? detectionLabels : ['License Plate', 'Vehicle'],
+        ),
+        matchesGate,
+      };
+    });
+
+    const filtered = enriched.filter(item => item.matchesGate);
+    return (filtered.length > 0 ? filtered : enriched).map(item => item.camera);
+  }, [camerasState.data, assignmentsState.data, instancesState.data, definitionsState.data]);
+
+  const onlineCount = gateCameras.filter(c => c.status === 'online' || c.status === 'degraded').length;
+  const offlineCount = gateCameras.filter(c => c.status === 'offline' || c.status === 'disabled').length;
+
+  const expandedIndex = expandedId ? gateCameras.findIndex(c => c.id === expandedId) : -1;
+  const expandedCam = expandedIndex >= 0 ? gateCameras[expandedIndex] : null;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (expandedId) {
+    if (expandedCam) {
       if (!dialog.open) dialog.showModal?.();
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [expandedId]);
+  }, [expandedCam]);
 
   useEffect(() => {
     if (!expandedId) return;
@@ -323,7 +214,7 @@ export default function GateCameras() {
   }, [expandedId]);
 
   return (
-    <div className="p-6 space-y-5 min-h-full">
+    <div className="p-4 sm:p-6 space-y-5 min-h-full min-w-0">
       {/* Header row */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
@@ -347,7 +238,7 @@ export default function GateCameras() {
             </span>
             {offlineCount > 0 && (
               <span className="flex items-center gap-1.5 text-red-600 font-medium">
-                <WifiOff size={13} /> {offlineCount} Offline
+                <WifiOff size={13} /> {offlineCount} Offline / Disabled
               </span>
             )}
           </div>
@@ -370,7 +261,11 @@ export default function GateCameras() {
           </div>
           <button
             type="button"
-            onClick={() => setExpandedId(null)}
+            onClick={() => {
+              setExpandedId(null);
+              camerasState.reload();
+              assignmentsState.reload();
+            }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-[12px] text-slate-500 hover:bg-slate-50 transition font-medium"
           >
             <RefreshCw size={13} /> Refresh
@@ -378,29 +273,43 @@ export default function GateCameras() {
         </div>
       </div>
 
-      {/* Camera grid (clean Control Room style tiles) */}
-      <div className={layout === 'grid' ? 'control-camera-grid' : 'grid gap-3 grid-cols-2'}>
-        {CAMERAS.map(cam => (
-          <article className="control-camera-card" key={cam.id}>
-            <button
-              type="button"
-              className="cr-card-hitarea"
-              onClick={() => setExpandedId(cam.id)}
-              aria-label={`Expand live feed for ${cam.id} ${cam.label}`}
-            >
-              <GateCameraScene cam={cam} />
-              <footer className="control-camera-caption">
-                <div className="cr-cap-title-row">
-                  <h3>{cam.id} · {cam.label}</h3>
-                  <Maximize2 size={14} className="cr-expand-ico" aria-hidden="true" />
-                </div>
-              </footer>
-            </button>
-          </article>
-        ))}
-      </div>
+      {camerasState.loading && !gateCameras.length && (
+        <p className="note" role="status">Loading plant gate cameras…</p>
+      )}
+      {camerasState.error && (
+        <p className="note warn" role="alert">{camerasState.error}</p>
+      )}
+      {!camerasState.loading && !camerasState.error && gateCameras.length === 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-[13px] text-slate-500">
+          No gate or ANPR cameras registered for this plant yet. Register cameras in the Control Room to monitor feeds here.
+        </div>
+      )}
 
-      {/* Expanded modal: Feed on left + Full camera details on right panel (matching Control Room) */}
+      {/* Camera grid (unified Control Room camera inventory) */}
+      {gateCameras.length > 0 && (
+        <div className={layout === 'grid' ? 'control-camera-grid' : 'grid gap-3 grid-cols-1 md:grid-cols-2'}>
+          {gateCameras.map(cam => (
+            <article className="control-camera-card" key={cam.id}>
+              <button
+                type="button"
+                className="cr-card-hitarea"
+                onClick={() => setExpandedId(cam.id)}
+                aria-label={`Expand live feed for ${cam.id} ${cam.label}`}
+              >
+                <GateCameraScene cam={cam} />
+                <footer className="control-camera-caption">
+                  <div className="cr-cap-title-row">
+                    <h3>{cam.id} · {cam.label}</h3>
+                    <Maximize2 size={14} className="cr-expand-ico" aria-hidden="true" />
+                  </div>
+                </footer>
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Expanded modal */}
       {expandedCam && (
         <dialog
           ref={dialogRef}
@@ -426,8 +335,8 @@ export default function GateCameras() {
                   type="button"
                   className="cr-icon-btn"
                   onClick={() => {
-                    const prevIdx = (expandedIndex - 1 + CAMERAS.length) % CAMERAS.length;
-                    setExpandedId(CAMERAS[prevIdx].id);
+                    const prevIdx = (expandedIndex - 1 + gateCameras.length) % gateCameras.length;
+                    setExpandedId(gateCameras[prevIdx].id);
                   }}
                   aria-label="Previous camera"
                   title="Previous camera"
@@ -438,8 +347,8 @@ export default function GateCameras() {
                   type="button"
                   className="cr-icon-btn"
                   onClick={() => {
-                    const nextIdx = (expandedIndex + 1) % CAMERAS.length;
-                    setExpandedId(CAMERAS[nextIdx].id);
+                    const nextIdx = (expandedIndex + 1) % gateCameras.length;
+                    setExpandedId(gateCameras[nextIdx].id);
                   }}
                   aria-label="Next camera"
                   title="Next camera"
@@ -474,7 +383,6 @@ export default function GateCameras() {
                     <div><dt>Resolution</dt><dd className="num">{expandedCam.res} ({expandedCam.dimensions})</dd></div>
                     <div><dt>Frame Rate</dt><dd className="num">{expandedCam.fps} / {expandedCam.maxFps} fps</dd></div>
                     <div><dt>Bitrate / Codec</dt><dd className="num">{expandedCam.bitrateMbps.toFixed(1)} Mbps · {expandedCam.codec}</dd></div>
-                    <div><dt>Field of View</dt><dd className="num">{expandedCam.angle}</dd></div>
                     <div><dt>24h Uptime</dt><dd className="num">{expandedCam.uptimePct.toFixed(1)}%</dd></div>
                   </dl>
                 </div>
@@ -502,7 +410,11 @@ export default function GateCameras() {
                   ) : (
                     <div className="cr-empty-inline">
                       <VideoOff size={15} aria-hidden="true" />
-                      <span>Camera stream is offline — no live detections.</span>
+                      <span>
+                        {expandedCam.status === 'disabled'
+                          ? 'Camera is disabled in Control Room — no live detections.'
+                          : 'Camera stream is offline — no live detections.'}
+                      </span>
                     </div>
                   )}
                 </div>

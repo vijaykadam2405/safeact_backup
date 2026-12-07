@@ -98,9 +98,9 @@ export function FleetOverview() {
                 <Link key={p.id} to={`/site/${p.id}`} className="plantrow">
                   <span className={`prs ${p.status}`} />
                   <span className="pr-main">
-                    <span className="pr-name">{p.city}</span>
+                    <span className="pr-name">{p.name}</span>
                     <span className="pr-sub">
-                      {p.camerasArmed}/{p.cameras} cameras · {p.appliance}
+                      {p.city} · {p.camerasArmed}/{p.cameras} cameras · {p.appliance}
                     </span>
                   </span>
                   <span className="pr-right">

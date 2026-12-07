@@ -1,19 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ArrowLeft,
-  ArrowRight,
   Building2,
   Camera,
-  Check,
   Cpu,
   Layers,
-  Pencil,
-  Plus,
   ShieldAlert,
   ShieldCheck,
-  Trash2,
-  X,
 } from "lucide-react";
 import {
   INFERENCE_KINDS,
@@ -21,13 +15,9 @@ import {
   RESOLVED_MODULES,
   SHIPPABLE,
   modelCost,
-  type Licence,
   type ModelStatus,
 } from "@/registry";
-import { useSession } from "@/auth/SessionProvider";
 import { services } from "@/services";
-import type { ClassDef, ModelDefinition } from "@/domain/model";
-import { validateDefinition } from "@/domain/validate";
 import { useModelDefinitions, usePlants } from "@/hooks/data";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { LicenceTag, Panel, Tag } from "@/components/primitives";
@@ -51,23 +41,6 @@ const STATE_CLASS: Record<ModelStatus, string> = {
   absent: "false-positive",
 };
 
-const LICENCE_OPTIONS: { value: Licence; label: string }[] = [
-  { value: "apache-2.0", label: "Apache-2.0 (Shippable)" },
-  { value: "mit", label: "MIT (Shippable)" },
-  { value: "bsd-3-clause", label: "BSD-3-Clause (Shippable)" },
-  { value: "cc-by-4.0", label: "CC BY 4.0 (Shippable)" },
-  { value: "agpl-3.0", label: "AGPL-3.0 (Restricted)" },
-  { value: "research-only", label: "Research only (Restricted)" },
-  { value: "unknown", label: "Unlicensed" },
-];
-
-const slugClassId = (text: string) =>
-  text
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-
 interface PlantDeploymentInfo {
   plantId: string;
   plantName: string;
@@ -79,27 +52,22 @@ interface PlantDeploymentInfo {
 export function ModelDetail() {
   const { siteId = "", modelId } = useParams();
   const { state } = useLocation();
-  const { can, isAdmin } = useSession();
   const plants = usePlants();
   const definitions = useModelDefinitions();
 
   const def = definitions.data?.find((item) => item.id === modelId);
   const builtIn = MODELS.find((item) => item.id === modelId);
-  const adminOnly = isAdmin(siteId);
 
   const [deployments, setDeployments] = useState<PlantDeploymentInfo[]>([]);
   const [deploymentsLoading, setDeploymentsLoading] = useState(true);
-
-  // Admin-only registry metadata edit state (zero thresholds, zero per-plant toggles)
-  const [editing, setEditing] = useState(false);
-  const [draftDef, setDraftDef] = useState<ModelDefinition | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-  const [toast, setToast] = useState("");
+  const [deploymentsError, setDeploymentsError] = useState("");
+  const deploymentGenRef = useRef(0);
 
   const loadFleetDeployments = useCallback(async () => {
     if (!def) return;
+    const gen = ++deploymentGenRef.current;
     setDeploymentsLoading(true);
+    setDeploymentsError("");
     try {
       const rows = await Promise.all(
         plants.map(async (p) => {
@@ -127,9 +95,15 @@ export function ModelDetail() {
           };
         }),
       );
-      setDeployments(rows);
+      if (gen === deploymentGenRef.current) setDeployments(rows);
+    } catch (err) {
+      if (gen === deploymentGenRef.current) {
+        setDeploymentsError(
+          err instanceof Error ? err.message : "Could not load fleet deployment usage.",
+        );
+      }
     } finally {
-      setDeploymentsLoading(false);
+      if (gen === deploymentGenRef.current) setDeploymentsLoading(false);
     }
   }, [def, plants]);
 
@@ -137,7 +111,7 @@ export function ModelDetail() {
     void loadFleetDeployments();
   }, [loadFleetDeployments]);
 
-  const effectiveDef = editing && draftDef ? draftDef : def;
+  const effectiveDef = def;
 
   const modulesUsing = useMemo(() => {
     if (!effectiveDef) return [];
@@ -189,87 +163,6 @@ export function ModelDetail() {
     (sum, d) => sum + d.assignedCameraIds.length,
     0,
   );
-  const canManage = can(siteId, "operations.manage");
-
-  const startEdit = () => {
-    setDraftDef(
-      structuredClone({
-        ...def,
-        arch: def.arch ?? builtIn?.arch ?? "",
-        note: def.note ?? builtIn?.note ?? "",
-        artefacts: { ...(builtIn?.artefacts ?? {}), ...(def.artefacts ?? {}) },
-        costOverride: def.costOverride ?? builtIn?.costOverride,
-        moduleIds:
-          def.moduleIds.length > 0
-            ? def.moduleIds
-            : RESOLVED_MODULES.filter((m) =>
-                m.capabilities.some((c) => c.requires.includes(def.id)),
-              ).map((m) => m.id),
-      }),
-    );
-    setSaveError("");
-    setEditing(true);
-  };
-
-  const cancelEdit = () => {
-    setEditing(false);
-    setDraftDef(null);
-    setSaveError("");
-  };
-
-  const validationErrors = editing && draftDef ? validateDefinition(draftDef) : [];
-
-  const saveEdit = async () => {
-    if (!adminOnly || !draftDef || saving) return;
-    if (validationErrors.length) {
-      setSaveError(validationErrors[0]);
-      return;
-    }
-    setSaving(true);
-    setSaveError("");
-    try {
-      const cleaned: ModelDefinition = {
-        ...draftDef,
-        name: draftDef.name.trim(),
-        version: draftDef.version.trim() || "1.0.0",
-        arch: draftDef.arch?.trim() || undefined,
-        note: draftDef.note?.trim() || undefined,
-        artefacts: {
-          weights: draftDef.artefacts?.weights?.trim() || undefined,
-          onnx: draftDef.artefacts?.onnx?.trim() || undefined,
-          engine: draftDef.artefacts?.engine?.trim() || undefined,
-          host: draftDef.artefacts?.host?.trim() || undefined,
-        },
-        classes: draftDef.classes
-          .filter((c) => c.label.trim())
-          .map((c) => ({
-            ...c,
-            id: c.id.trim() || slugClassId(c.label) || "class",
-            label: c.label.trim(),
-          })),
-      };
-      await services.models.saveDefinition(cleaned);
-      definitions.reload();
-      setEditing(false);
-      setDraftDef(null);
-      setToast("Model registry details updated.");
-    } catch (err) {
-      setSaveError(
-        err instanceof Error ? err.message : "Could not update registry details.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const patchClassRow = (index: number, patch: Partial<ClassDef>) => {
-    if (!draftDef) return;
-    setDraftDef({
-      ...draftDef,
-      classes: draftDef.classes.map((c, idx) => (idx === index ? { ...c, ...patch } : c)),
-    });
-  };
-
   return (
     <div className="ppe-workspace">
       <div className="md-back-row">
@@ -301,51 +194,13 @@ export function ModelDetail() {
         <div className="ppe-heading-actions">
           <InfoTooltip
             title="Model Registry Reference"
-            description="Displays official architecture, licence compliance, artefacts, vocabulary, and current plant deployments. Admins can update registry metadata; camera & plant configuration happens inside Control Room."
+            description="Displays official architecture, licence compliance, artefacts, vocabulary, and current plant deployments."
             align="end"
           />
-          {adminOnly &&
-            (editing ? (
-              <>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  disabled={saving}
-                  onClick={cancelEdit}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={saving || validationErrors.length > 0}
-                  onClick={() => void saveEdit()}
-                >
-                  <Check size={14} /> {saving ? "Saving…" : "Save details"}
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn" onClick={startEdit}>
-                <Pencil size={14} /> Edit registry details
-              </button>
-            ))}
-          {!editing && canManage && !isAbsent && (
-            <Link
-              className="btn ghost"
-              to={`/site/${siteId}/live?tab=assignment`}
-              state={state}
-            >
-              Configure in Control Room <ArrowRight size={14} />
-            </Link>
-          )}
         </div>
       </header>
 
-      {!editing && note && (
-        <p className="reg-note" style={{ marginBottom: 16 }}>
-          {note}
-        </p>
-      )}
+      {note && <InfoTooltip title="Model notes" description={note} />}
 
       <div className="ppe-metrics" aria-label="Model specification summary">
         <article className={`ppe-metric ${shippable && !isAbsent ? "accent" : "warn"}`}>
@@ -358,13 +213,10 @@ export function ModelDetail() {
               ? "Unlicensed"
               : effectiveDef.licence.toUpperCase()}
           </strong>
-          <small>
-            {shippable
-              ? "Commercial-safe for production shipping"
+          <InfoTooltip title="Licence and compliance" description={shippable ? "Commercial-safe for production shipping"
               : isAbsent
                 ? "Not licensed — model not built yet"
-                : "Restricted licence — blocked from shipping"}
-          </small>
+                : "Restricted licence — blocked from shipping"} />
         </article>
 
         <article className="ppe-metric">
@@ -377,8 +229,8 @@ export function ModelDetail() {
             <small> / {deployments.length || plants.length} plants</small>
           </strong>
           <small>
-            {totalAssignedCameras} camera pipeline
-            {totalAssignedCameras === 1 ? "" : "s"} running
+            {totalAssignedCameras} camera assignment
+            {totalAssignedCameras === 1 ? "" : "s"}
           </small>
         </article>
 
@@ -407,264 +259,10 @@ export function ModelDetail() {
             <Cpu />
           </div>
           <strong>{cost !== null ? `${cost.toFixed(2)}%` : "—"}</strong>
-          <small>Appliance share per camera-frame at 1 fps</small>
+          <InfoTooltip title="GPU compute load" description="Appliance share per camera-frame at 1 fps." />
         </article>
       </div>
 
-      {editing && draftDef && adminOnly ? (
-        <div className="md-config-split">
-          <Panel
-            title="Edit model registration details"
-            hint="Admin-only · updates identity, status, licence &amp; build artefacts"
-          >
-            <div className="md-edit-grid">
-              <div className="md-edit-2col">
-                <label className="md-field">
-                  Model name
-                  <input
-                    value={draftDef.name}
-                    onChange={(e) => setDraftDef({ ...draftDef, name: e.target.value })}
-                  />
-                </label>
-                <label className="md-field">
-                  Version
-                  <input
-                    value={draftDef.version}
-                    onChange={(e) => setDraftDef({ ...draftDef, version: e.target.value })}
-                  />
-                </label>
-              </div>
-
-              <div className="md-edit-2col">
-                <label className="md-field">
-                  Operational status
-                  <select
-                    value={draftDef.status}
-                    onChange={(e) =>
-                      setDraftDef({ ...draftDef, status: e.target.value as ModelStatus })
-                    }
-                  >
-                    <option value="deployed">Running (deployed)</option>
-                    <option value="exported">Ready to deploy (exported)</option>
-                    <option value="trained">Needs export (trained)</option>
-                    <option value="degraded">Degraded</option>
-                    <option value="absent">Not built (absent)</option>
-                  </select>
-                </label>
-                <label className="md-field">
-                  Commercial licence
-                  <select
-                    value={draftDef.licence}
-                    onChange={(e) =>
-                      setDraftDef({ ...draftDef, licence: e.target.value as Licence })
-                    }
-                  >
-                    {LICENCE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <label className="md-field">
-                Architecture
-                <input
-                  placeholder="e.g. RF-DETR-Nano · 384px"
-                  value={draftDef.arch ?? ""}
-                  onChange={(e) => setDraftDef({ ...draftDef, arch: e.target.value })}
-                />
-              </label>
-
-              <label className="md-field">
-                Registry note
-                <textarea
-                  rows={2}
-                  placeholder="Domain notes, export guidance, or licence remarks"
-                  value={draftDef.note ?? ""}
-                  onChange={(e) => setDraftDef({ ...draftDef, note: e.target.value })}
-                />
-              </label>
-
-              <div className="md-edit-2col">
-                <label className="md-field">
-                  Weights checkpoint
-                  <input
-                    value={draftDef.artefacts?.weights ?? ""}
-                    onChange={(e) =>
-                      setDraftDef({
-                        ...draftDef,
-                        artefacts: { ...draftDef.artefacts, weights: e.target.value },
-                      })
-                    }
-                  />
-                </label>
-                <label className="md-field">
-                  ONNX export
-                  <input
-                    value={draftDef.artefacts?.onnx ?? ""}
-                    onChange={(e) =>
-                      setDraftDef({
-                        ...draftDef,
-                        artefacts: { ...draftDef.artefacts, onnx: e.target.value },
-                      })
-                    }
-                  />
-                </label>
-              </div>
-
-              <div className="md-edit-2col">
-                <label className="md-field">
-                  TensorRT engine
-                  <input
-                    value={draftDef.artefacts?.engine ?? ""}
-                    onChange={(e) =>
-                      setDraftDef({
-                        ...draftDef,
-                        artefacts: { ...draftDef.artefacts, engine: e.target.value },
-                      })
-                    }
-                  />
-                </label>
-                <label className="md-field">
-                  Compute host
-                  <input
-                    placeholder="e.g. 192.168.6.61"
-                    value={draftDef.artefacts?.host ?? ""}
-                    onChange={(e) =>
-                      setDraftDef({
-                        ...draftDef,
-                        artefacts: { ...draftDef.artefacts, host: e.target.value },
-                      })
-                    }
-                  />
-                </label>
-              </div>
-
-              <div className="md-artefact-row">
-                <span>Runtime stage (read-only)</span>
-                <code>
-                  {runtime
-                    ? `${runtime.name} (${runtime.consumes} -> ${runtime.emits})`
-                    : effectiveDef.kind}
-                </code>
-              </div>
-
-              <div className="md-artefact-row">
-                <span>Modules using this model (read-only)</span>
-                <div className="reg-chip-row">
-                  {modulesUsing.length ? (
-                    modulesUsing.map((mod) => (
-                      <span key={mod.id} className="reg-mod-chip">
-                        {mod.name}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="ppe-muted">Unused / standalone</span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </Panel>
-
-          <Panel
-            title="Edit supported detection classes"
-            hint="Vocabulary & default alert severity"
-          >
-            <div className="md-edit-grid">
-              {draftDef.classes.map((cls, idx) => (
-                <div className="md-class-edit-row" key={idx}>
-                  <input
-                    aria-label={`Class ${idx + 1} label`}
-                    placeholder="Class label"
-                    value={cls.label}
-                    onChange={(e) =>
-                      patchClassRow(idx, {
-                        label: e.target.value,
-                        id: slugClassId(e.target.value) || cls.id,
-                      })
-                    }
-                  />
-                  <select
-                    aria-label={`Class ${idx + 1} severity`}
-                    value={cls.severity}
-                    onChange={(e) =>
-                      patchClassRow(idx, {
-                        severity: e.target.value as ClassDef["severity"],
-                      })
-                    }
-                  >
-                    <option value="critical">critical</option>
-                    <option value="warning">warning</option>
-                    <option value="info">info</option>
-                  </select>
-                  <button
-                    type="button"
-                    className="btn ghost"
-                    aria-label={`Remove class ${cls.label || idx + 1}`}
-                    onClick={() =>
-                      setDraftDef({
-                        ...draftDef,
-                        classes: draftDef.classes.filter((_, at) => at !== idx),
-                      })
-                    }
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
-
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() =>
-                  setDraftDef({
-                    ...draftDef,
-                    classes: [
-                      ...draftDef.classes,
-                      {
-                        id: "",
-                        label: "",
-                        severity: "info",
-                        defaultThreshold: 0.5,
-                        enabled: true,
-                      },
-                    ],
-                  })
-                }
-              >
-                <Plus size={14} /> Add detection class
-              </button>
-
-              {(saveError || validationErrors.length > 0) && (
-                <p className="ppe-error" role="alert">
-                  {saveError || validationErrors[0]}
-                </p>
-              )}
-
-              <div className="ppe-policy-save" style={{ padding: "12px 0 0" }}>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  disabled={saving}
-                  onClick={cancelEdit}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={saving || validationErrors.length > 0}
-                  onClick={() => void saveEdit()}
-                >
-                  <Check size={14} /> {saving ? "Saving…" : "Save details"}
-                </button>
-              </div>
-            </div>
-          </Panel>
-        </div>
-      ) : (
         <div className="md-config-split">
           <Panel
             title="Artefacts &amp; build specification"
@@ -774,10 +372,17 @@ export function ModelDetail() {
 
             <Panel
               title="Current fleet usage"
-              hint="Managed inside Control Room → Assignment"
+              hint="Managed in Control Room → Models & Detections"
             >
               {deploymentsLoading ? (
                 <p className="ppe-empty-compact">Loading fleet deployments…</p>
+              ) : deploymentsError ? (
+                <div className="ppe-empty-compact" role="alert">
+                  {deploymentsError}{" "}
+                  <button type="button" className="btn ghost" onClick={() => void loadFleetDeployments()}>
+                    Retry
+                  </button>
+                </div>
               ) : (
                 <div className="md-artefacts-list">
                   {deployments.map((row) => (
@@ -797,7 +402,7 @@ export function ModelDetail() {
                             {row.assignedCameraIds.join(", ")}
                           </span>
                         ) : row.enabled ? (
-                          <span className="ppe-status acknowledged">Enabled · 0 cams</span>
+                          <span className="ppe-status acknowledged">Enabled · 0 cameras</span>
                         ) : (
                           <span className="ppe-muted">Not deployed</span>
                         )}
@@ -809,21 +414,6 @@ export function ModelDetail() {
             </Panel>
           </div>
         </div>
-      )}
-
-      {toast && (
-        <div className="ppe-save-status" role="status">
-          {toast}
-          <button
-            type="button"
-            className="ppe-icon-button"
-            aria-label="Dismiss status message"
-            onClick={() => setToast("")}
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

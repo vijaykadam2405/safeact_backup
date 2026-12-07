@@ -1,0 +1,17 @@
+{
+  "verified camera advances to model selection": "http://127.0.0.1:5187/site/chakan/live?tab=models&camera=C-33",
+  "category retained, eligible camera assigned, read-only detail": "Precast Plant \u2014 Chakan\nChakan\nC-33",
+  "offline feedback": true,
+  "disable confirmation": [
+    "Disable Gate 1 \u2014 inbound and stop its detections?"
+  ],
+  "touch tooltip opens within viewport and closes": true,
+  "remaining document overflow at 390 and 768 pixels": [],
+  "browser errors": [],
+  "incomplete inventory row, refresh recovery, failed probe and rejected assignment": "Demo pending (C-33) cannot run PPE detector: complete camera configuration first.",
+  "duplicate endpoint rejected": true,
+  "disable confirm and single dismissible notification queue": true,
+  "cancel preserves or discards draft according to choice": true,
+  "driver and vehicle profile lookup, persistence and transaction navigation": true,
+  "expired session redirects and explains reauthentication": true
+}

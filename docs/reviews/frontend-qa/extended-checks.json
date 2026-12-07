@@ -1,0 +1,196 @@
+{
+ "Model registered without category or camera": "http://127.0.0.1:5187/site/chakan/registry/models/qa-standalone-rule",
+ "Model renamed via keyboard and persisted across reload": true,
+ "Camera registration destination": [
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  []
+ ],
+ "Repeated camera name": [
+  "http://127.0.0.1:5187/site/chakan/live/camera/new",
+  [
+   "A camera with this name is already registered."
+  ]
+ ],
+ "Repeated host and URL with different name": [
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  []
+ ],
+ "New cameras visible in inventory": [
+  "\tC-33 QA camera A\nRTSP · 192.0.2.25\n\tQA Zone\tUnassigned\t\nOFFLINE\nFailed\n\t\nEdit\n Retry\n Models\nDisable\nRemove",
+  "\tC-34 QA camera B\nRTSP · 192.0.2.25\n\tQA Zone\tUnassigned\t\nOFFLINE\nFailed\n\t\nEdit\n Retry\n Models\nDisable\nRemove"
+ ],
+ "Disable one camera": {
+  "dialogs": [],
+  "status": [
+   "Success\nGate 1 — inbound disabled."
+  ]
+ },
+ "Remove camera then cancel": [
+  "Remove Gate 1 — inbound (C-01) from this plant? Its model assignments will no longer apply."
+ ],
+ "Control Room arrow, refresh, back, forward and theme": [
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  "http://127.0.0.1:5187/site/chakan/live",
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  "dark"
+ ],
+ "Fleet assignment comparison using instance-to-definition joins": {
+  "plate-det": {
+   "count": 3,
+   "mismatches": []
+  },
+  "plate-rows": {
+   "count": 3,
+   "mismatches": []
+  },
+  "plate-ocr": {
+   "count": 3,
+   "mismatches": []
+  },
+  "vehicle-det": {
+   "count": 6,
+   "mismatches": []
+  },
+  "mixer-subtype": {
+   "count": 0,
+   "mismatches": []
+  },
+  "seal-check": {
+   "count": 0,
+   "mismatches": []
+  },
+  "ppe-det": {
+   "count": 9,
+   "mismatches": []
+  },
+  "fire-smoke": {
+   "count": 8,
+   "mismatches": []
+  },
+  "ppe-multiview": {
+   "count": 0,
+   "mismatches": []
+  },
+  "body-parts": {
+   "count": 8,
+   "mismatches": []
+  },
+  "pose-fall": {
+   "count": 0,
+   "mismatches": []
+  },
+  "harness": {
+   "count": 0,
+   "mismatches": []
+  },
+  "forklift-det": {
+   "count": 3,
+   "mismatches": []
+  },
+  "heavy-plant": {
+   "count": 0,
+   "mismatches": []
+  },
+  "proximity-rule": {
+   "count": 0,
+   "mismatches": []
+  },
+  "speed-rule": {
+   "count": 0,
+   "mismatches": []
+  },
+  "zone-rule": {
+   "count": 0,
+   "mismatches": []
+  },
+  "precast-element": {
+   "count": 0,
+   "mismatches": []
+  },
+  "bay-state": {
+   "count": 0,
+   "mismatches": []
+  },
+  "concrete-patch": {
+   "count": 2,
+   "mismatches": []
+  },
+  "metal-surface": {
+   "count": 2,
+   "mismatches": []
+  },
+  "clean-baseline": {
+   "count": 0,
+   "mismatches": []
+  },
+  "weld-defect": {
+   "count": 0,
+   "mismatches": []
+  },
+  "edge-damage": {
+   "count": 0,
+   "mismatches": []
+  },
+  "pcb-defect": {
+   "count": 0,
+   "mismatches": []
+  },
+  "severity-rule": {
+   "count": 0,
+   "mismatches": []
+  },
+  "digital-meter": {
+   "count": 1,
+   "mismatches": []
+  },
+  "analog-gauge": {
+   "count": 1,
+   "mismatches": []
+  },
+  "roller-counter": {
+   "count": 0,
+   "mismatches": []
+  },
+  "engraved-ocr": {
+   "count": 0,
+   "mismatches": []
+  },
+  "laser-ocr": {
+   "count": 0,
+   "mismatches": []
+  },
+  "code-decoder": {
+   "count": 0,
+   "mismatches": []
+  },
+  "trend-rule": {
+   "count": 0,
+   "mismatches": []
+  },
+  "scale-calib": {
+   "count": 0,
+   "mismatches": []
+  },
+  "dimension-rule": {
+   "count": 0,
+   "mismatches": []
+  },
+  "squareness-rule": {
+   "count": 0,
+   "mismatches": []
+  },
+  "insert-position": {
+   "count": 0,
+   "mismatches": []
+  },
+  "tolerance-rule": {
+   "count": 0,
+   "mismatches": []
+  },
+  "qa-standalone-rule": {
+   "count": 0,
+   "mismatches": []
+  }
+ }
+}

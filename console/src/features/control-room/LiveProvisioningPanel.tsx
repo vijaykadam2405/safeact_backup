@@ -85,9 +85,9 @@ export function LiveProvisioningPanel({
                 <Pause size={13} aria-hidden="true" /> Pause
               </button>
             )}
-            {summary.status === 'paused' && summary.pilotPhase !== 'halted' && (
+            {(summary.status === 'paused' || summary.status === 'scheduled') && summary.pilotPhase !== 'halted' && (
               <button type="button" className="btn" onClick={() => resumeProvisioningJob(siteId)}>
-                <Play size={13} aria-hidden="true" /> Resume
+                <Play size={13} aria-hidden="true" /> {summary.status === 'scheduled' ? 'Start now' : 'Resume'}
               </button>
             )}
             {(isRunning || summary.status === 'paused') && (

@@ -214,9 +214,9 @@
 .atlas-cart-dialog[open] { display: flex; flex-direction: column; animation: atlas-in 180ms ease-out; }
 .atlas-cart-dialog::backdrop { background: rgb(0 0 0 / 60%); }
 .atlas-registration-dialog { width: min(1180px, calc(100vw - 24px)); }
-.atlas-add-dialog { width: min(600px, calc(100vw - 24px)); }
+.atlas-add-dialog { width: min(740px, calc(100vw - 24px)); }
 .atlas-add-options, .atlas-add-form { display: grid; gap: 10px; }
-.atlas-add-options button {
+.atlas-add-options > div > button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
@@ -231,11 +231,11 @@
   cursor: pointer;
   transition: background 150ms ease, border-color 150ms ease;
 }
-.atlas-add-options button:hover, .atlas-add-options button:focus-visible { background: var(--accent-wash); border-color: var(--accent); }
-.atlas-add-options button svg { color: var(--accent); }
-.atlas-add-options button small { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-2); }
+.atlas-add-options > div > button:hover, .atlas-add-options > div > button:focus-visible { background: var(--accent-wash); border-color: var(--accent); }
+.atlas-add-options > div > button svg { color: var(--accent); }
+.atlas-add-options > div > button small { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-2); }
 .atlas-add-form label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-2); }
-.atlas-add-form input {
+.atlas-add-form input, .atlas-add-form select {
   min-width: 0;
   width: 100%;
   min-height: 34px;
@@ -421,3 +421,5 @@
   .atlas-dock .atlas-board-legend { gap: 0; }
   .atlas-config-fields, .atlas-config-models { grid-template-columns: minmax(0, 1fr); }
 }
+
+.atlas-add-options > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }

@@ -350,10 +350,6 @@ export const SEED_TRANSACTIONS: GateTransactionRecord[] = [
 
 export function normalizeTransactionRecord(raw: Record<string, unknown>): GateTransactionRecord {
   const id = String(raw.id ?? 'GT-UNKNOWN')
-  if (typeof raw.plate === 'string' && Array.isArray(raw.timeline) && raw.vehicle && raw.driver) {
-    return raw as unknown as GateTransactionRecord
-  }
-
   const plate = String(raw.plate ?? raw.name ?? 'RJ 14 CV 0002')
   const rawStatus = String(raw.status ?? 'Inside')
   const status: GateTransactionRecord['status'] =
@@ -363,70 +359,86 @@ export function normalizeTransactionRecord(raw: Record<string, unknown>): GateTr
     .replace(/\s*\(demo\)/gi, '')
     .trim()
 
+  const rawVehicle = (typeof raw.vehicle === 'object' && raw.vehicle ? raw.vehicle : {}) as Partial<GateTransactionRecord['vehicle']>
+  const rawDriver = (typeof raw.driver === 'object' && raw.driver ? raw.driver : {}) as Partial<GateTransactionRecord['driver']>
+  const rawDecision = (typeof raw.decision === 'object' && raw.decision ? raw.decision : {}) as Partial<GateTransactionRecord['decision']>
+  const rawEvidence = (typeof raw.evidenceImages === 'object' && raw.evidenceImages ? raw.evidenceImages : {}) as Partial<GateTransactionRecord['evidenceImages']>
+  const rawMaterial = (typeof raw.material === 'object' && raw.material ? raw.material : {}) as Partial<GateTransactionRecord['material']>
+  const rawWeighbridge = (typeof raw.weighbridge === 'object' && raw.weighbridge ? raw.weighbridge : {}) as Partial<GateTransactionRecord['weighbridge']>
+
   return {
     id,
     plate,
     status,
-    statusBadge: isExited ? 'CLOSED TRANSACTION' : status === 'On Hold' ? 'HOLD FOR REVIEW' : 'ACTIVE INSIDE YARD',
-    flowType: isExited ? 'Outbound Completed' : status === 'On Hold' ? 'On Hold' : 'Inbound',
+    statusBadge: typeof raw.statusBadge === 'string' && raw.statusBadge
+      ? raw.statusBadge
+      : isExited ? 'CLOSED TRANSACTION' : status === 'On Hold' ? 'HOLD FOR REVIEW' : 'ACTIVE INSIDE YARD',
+    flowType: raw.flowType === 'Outbound Completed' || raw.flowType === 'Inbound' || raw.flowType === 'On Hold'
+      ? raw.flowType
+      : isExited ? 'Outbound Completed' : status === 'On Hold' ? 'On Hold' : 'Inbound',
     date: String(raw.date ?? '05 Dec 2026'),
     entryTime: String(raw.entryTime ?? '09:14 AM'),
-    exitTime: isExited ? String(raw.exitTime ?? '01:46 PM') : undefined,
+    exitTime: isExited ? String(raw.exitTime ?? '01:46 PM') : (typeof raw.exitTime === 'string' ? raw.exitTime : undefined),
     gate: String(raw.gate ?? (isExited ? 'GATE-04' : 'GATE-01')),
     detail,
-    timeline: [
-      { label: 'Entry Recorded', time: '09:14 AM', done: true },
-      { label: 'Security Check', time: '09:15 AM', done: true },
-      { label: 'Material Rec.', time: '09:16 AM', done: true },
-      { label: 'Weight Captured', time: '09:17 AM', done: true },
-      { label: 'Entry Confirmed', time: '09:18 AM', done: true },
-      { label: 'Exit Initiated', time: isExited ? '01:44 PM' : 'Pending', done: isExited },
-      { label: 'Exit Weight', time: isExited ? '01:45 PM' : 'Pending', done: isExited },
-      { label: 'Exit Confirmed', time: isExited ? '01:46 PM' : 'Pending', done: isExited },
-    ],
+    timeline: Array.isArray(raw.timeline) && raw.timeline.length > 0
+      ? raw.timeline
+      : [
+          { label: 'Entry Recorded', time: '09:14 AM', done: true },
+          { label: 'Security Check', time: '09:15 AM', done: true },
+          { label: 'Material Rec.', time: '09:16 AM', done: true },
+          { label: 'Weight Captured', time: '09:17 AM', done: true },
+          { label: 'Entry Confirmed', time: '09:18 AM', done: true },
+          { label: 'Exit Initiated', time: isExited ? '01:44 PM' : 'Pending', done: isExited },
+          { label: 'Exit Weight', time: isExited ? '01:45 PM' : 'Pending', done: isExited },
+          { label: 'Exit Confirmed', time: isExited ? '01:46 PM' : 'Pending', done: isExited },
+        ],
     vehicle: {
-      type: 'Heavy Commercial Trailer',
-      owner: 'ABC Transport Pvt. Ltd.',
-      databaseMatch: 'Active Contractor',
+      type: String(rawVehicle.type ?? 'Heavy Commercial Trailer'),
+      owner: String(rawVehicle.owner ?? 'ABC Transport Pvt. Ltd.'),
+      databaseMatch: String(rawVehicle.databaseMatch ?? 'Active Contractor'),
     },
     driver: {
-      name: 'Rajesh Kumar',
-      licenseNo: 'RJ-2418-2031-2345',
-      contact: '+91 98765 43210',
+      name: String(rawDriver.name ?? 'Rajesh Kumar'),
+      licenseNo: String(rawDriver.licenseNo ?? 'RJ-2418-2031-2345'),
+      contact: String(rawDriver.contact ?? '+91 98765 43210'),
     },
     decision: {
-      badge: 'AUTHORIZED BY OPERATOR',
-      notes: detail || 'Vehicle and documents verified by gate operator.',
-      operator: 'Admin',
+      badge: String(rawDecision.badge ?? 'AUTHORIZED BY OPERATOR'),
+      notes: String(rawDecision.notes ?? (detail || 'Vehicle and documents verified by gate operator.')),
+      operator: String(rawDecision.operator ?? 'Admin'),
     },
     evidenceImages: {
-      entry: 'ANPR_CAM_01_IN.PNG',
-      exit: isExited ? 'ANPR_CAM_04_OUT.PNG' : 'PENDING_EXIT_CAPTURE',
+      entry: String(rawEvidence.entry ?? 'ANPR_CAM_01_IN.PNG'),
+      exit: String(rawEvidence.exit ?? (isExited ? 'ANPR_CAM_04_OUT.PNG' : 'PENDING_EXIT_CAPTURE')),
     },
-    auditTrail: isExited
-      ? [
-          { action: 'Exit Confirmed', by: 'Admin', time: '13:46' },
-          { action: 'Weighbridge Out', by: 'SYS_WB2', time: '13:45' },
-          { action: 'ANPR Cam Exit', by: 'SYS_ANPR4', time: '13:44' },
-          { action: 'Weight Verified', by: 'Admin', time: '09:18' },
-        ]
-      : [
-          { action: 'Entry Confirmed', by: 'Admin', time: '09:18' },
-          { action: 'Weight Verified', by: 'SYS_WB1', time: '09:17' },
-          { action: 'ANPR Cam Entry', by: 'SYS_ANPR1', time: '09:14' },
-        ],
+    auditTrail: Array.isArray(raw.auditTrail) && raw.auditTrail.length > 0
+      ? raw.auditTrail
+      : isExited
+        ? [
+            { action: 'Exit Confirmed', by: 'Admin', time: '13:46' },
+            { action: 'Weighbridge Out', by: 'SYS_WB2', time: '13:45' },
+            { action: 'ANPR Cam Exit', by: 'SYS_ANPR4', time: '13:44' },
+            { action: 'Weight Verified', by: 'Admin', time: '09:18' },
+          ]
+        : [
+            { action: 'Entry Confirmed', by: 'Admin', time: '09:18' },
+            { action: 'Weight Verified', by: 'SYS_WB1', time: '09:17' },
+            { action: 'ANPR Cam Entry', by: 'SYS_ANPR1', time: '09:14' },
+          ],
     material: {
-      declared: 'Iron Ore — Grade A',
-      challanQty: '12.00 Tons',
-      challanNo: 'CDR-2026-00487',
-      verificationUnit: 'WEIGHBRIDGE-02',
+      declared: String(rawMaterial.declared ?? 'Iron Ore — Grade A'),
+      challanQty: String(rawMaterial.challanQty ?? '12.00 Tons'),
+      challanNo: String(rawMaterial.challanNo ?? 'CDR-2026-00487'),
+      verificationUnit: String(rawMaterial.verificationUnit ?? 'WEIGHBRIDGE-02'),
     },
     weighbridge: {
-      entryWeight: '20.45 Tons',
-      exitWeight: isExited ? '8.45 Tons' : 'Pending exit',
-      netDifference: isExited ? '12.00 Tons (Exact Match)' : '12.00 Tons declared',
-      isExactMatch: true,
+      entryWeight: String(rawWeighbridge.entryWeight ?? '20.45 Tons'),
+      exitWeight: String(rawWeighbridge.exitWeight ?? (isExited ? '8.45 Tons' : 'Pending exit')),
+      netDifference: String(rawWeighbridge.netDifference ?? (isExited ? '12.00 Tons (Exact Match)' : '12.00 Tons declared')),
+      isExactMatch: typeof rawWeighbridge.isExactMatch === 'boolean' ? rawWeighbridge.isExactMatch : true,
     },
+    ...(Array.isArray(raw.documents) ? { documents: raw.documents.map(String) } : {}),
   }
 }
 

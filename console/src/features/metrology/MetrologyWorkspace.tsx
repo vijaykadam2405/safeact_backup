@@ -165,6 +165,7 @@ export function MetrologyWorkspace() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const rawSlug = splat.split("/")[0] || "dashboard";
+  const unknownSection = Boolean(rawSlug) && !TAB_SLUGS.has(rawSlug);
   const slug = TAB_SLUGS.has(rawSlug) ? rawSlug : "dashboard";
   const base = `/site/${siteId}/module/metrology`;
 
@@ -530,6 +531,18 @@ export function MetrologyWorkspace() {
         m.verdict,
       ]),
     ]);
+
+  if (unknownSection) {
+    return (
+      <section className="access-message">
+        <h2>Section not found</h2>
+        <p>The Metrology section “{rawSlug}” does not exist.</p>
+        <Link className="btn" to={`${base}/dashboard`}>
+          Return to Metrology overview
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <div className="ppe-workspace">

@@ -4,28 +4,33 @@ import { DRIVERS } from './DriversList';
 import { ArrowLeft, CheckCircle, Truck } from 'lucide-react';
 
 const logs = [
-  { timestamp: 'Today 09:14 AM', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Entry)', action: 'ENTRY VERIFIED', guard: 'Officer R. Prasad' },
-  { timestamp: 'Yesterday 14:15 PM', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Entry)', action: 'ENTRY VERIFIED', guard: 'Officer R. Prasad' },
-  { timestamp: 'Yesterday 18:22 PM', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Exit)', action: 'EXIT AUTHORIZED', guard: 'Officer A. K. Sinha' },
-  { timestamp: '10 Oct 11:20 AM', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Entry)', action: 'ENTRY VERIFIED', guard: 'Officer R. Prasad' },
-  { timestamp: '10 Oct 14:40 PM', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Exit)', action: 'EXIT AUTHORIZED', guard: 'Officer A. K. Sinha' },
+  { timestamp: 'Today 09:14', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Entry)', action: 'ENTRY VERIFIED', guard: 'Officer R. Prasad' },
+  { timestamp: 'Yesterday 14:15', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Entry)', action: 'ENTRY VERIFIED', guard: 'Officer R. Prasad' },
+  { timestamp: 'Yesterday 18:22', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Exit)', action: 'EXIT AUTHORIZED', guard: 'Officer A. K. Sinha' },
+  { timestamp: '10 Oct 11:20', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Entry)', action: 'ENTRY VERIFIED', guard: 'Officer R. Prasad' },
+  { timestamp: '10 Oct 14:40', plate: 'MH 12 AB 1234', gate: 'GATE-04 (North Exit)', action: 'EXIT AUTHORIZED', guard: 'Officer A. K. Sinha' },
 ];
 
 export default function DriverDetails() {
   const { id } = useParams();
-  const [drivers] = useAnprCollection('drivers', DRIVERS);
-  const driver = drivers.find(item => item.id === id || item.name.toLowerCase().replace(/\s+/g, '-') === id) ?? drivers[0];
+  const [drivers, setDrivers] = useAnprCollection('drivers', DRIVERS);
+  const driver = drivers.find(item => item.id === id || item.name.toLowerCase().replace(/\s+/g, '-') === id) ?? (id ? undefined : drivers[0]);
   const navigate = useNavigate();
 
+  if (!driver) return <section><h2>Driver not found</h2><button onClick={() => navigate('/drivers')}>Back to drivers</button></section>;
+  const editContact = () => {
+    const phone = window.prompt('Primary contact number', driver.phone)?.trim();
+    if (phone) setDrivers(current => current.map(item => item.id === driver.id ? { ...item, phone } : item));
+  };
   return (
     <div className="p-6 space-y-5">
       {/* Header */}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-4">
-          <button onClick={() => navigate('/drivers')} className="text-slate-500 hover:text-slate-800 transition">
+          <button aria-label="Back to drivers" onClick={() => navigate('/drivers')} className="text-slate-500 hover:text-slate-800 transition">
             <ArrowLeft size={16} />
           </button>
-          <div className="w-14 h-14 rounded-full bg-blue-600 flex items-center justify-center text-white text-[18px] font-bold">RK</div>
+          <div className="w-14 h-14 rounded-full bg-blue-600 flex items-center justify-center text-white text-[18px] font-bold">{driver.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}</div>
           <div>
             <h2 className="text-[22px] font-display font-bold text-slate-900">{driver.name}</h2>
             <div className="flex items-center gap-2 mt-1">
@@ -38,8 +43,7 @@ export default function DriverDetails() {
           </div>
         </div>
         <div className="flex gap-2">
-          <button className="px-4 py-2 border border-slate-300 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">Edit Profile</button>
-          <button className="px-4 py-2 border border-red-300 rounded-lg text-[13px] font-medium text-red-600 bg-red-50 hover:bg-red-100 transition">Revoke Gate Access</button>
+          <button onClick={editContact} className="px-4 py-2 border border-slate-300 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">Edit contact number</button>
         </div>
       </div>
 

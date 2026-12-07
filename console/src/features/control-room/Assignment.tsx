@@ -1,3 +1,4 @@
+import { InfoTooltip } from '@/components/InfoTooltip'
 import { reportFailure } from '@/lib/notifications'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -390,7 +391,7 @@ export function Assignment({
                 />
               </label>
               <select aria-label="Filter list by area" value={zoneFilter} onChange={e => setZoneFilter(e.target.value)}>
-                <option value="">All areas ({list.length})</option>
+                <option value="">All zones ({list.length})</option>
                 {zones.map(z => <option key={z} value={z}>{z}</option>)}
               </select>
             </div>
@@ -495,12 +496,13 @@ export function Assignment({
             )}
 
             <div className="cr-modules-config">
+              <h2>Model selection</h2>
               {groupedModules.map(({ module, models }) => (
                 <section key={module.id} className="cr-module-group">
                   <header className="cr-module-group-head">
                     <div>
                       <h3>{module.name}</h3>
-                      <p>{module.blurb}</p>
+                      <InfoTooltip title={module.name} description={module.blurb} />
                     </div>
                     <Tag kind={module.readiness}>{module.readiness}</Tag>
                   </header>
@@ -639,8 +641,8 @@ export function Assignment({
               <Search size={14} aria-hidden="true" />
               <input type="search" placeholder="Filter matrix cameras..." value={camQuery} onChange={e => setCamQuery(e.target.value)} />
             </label>
-            <select aria-label="Filter matrix by area" value={zoneFilter} onChange={e => setZoneFilter(e.target.value)}>
-              <option value="">All areas</option>
+            <select aria-label="Filter matrix by zone" value={zoneFilter} onChange={e => setZoneFilter(e.target.value)}>
+              <option value="">All zones</option>
               {zones.map(z => <option key={z} value={z}>{z}</option>)}
             </select>
           </div>

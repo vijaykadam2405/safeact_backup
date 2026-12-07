@@ -1,0 +1,25 @@
+{
+ "Toast stack, visible dismiss label and dismissal": [
+  [
+   "?"
+  ],
+  0
+ ],
+ "Batch provisioning tabs and Escape": [
+  [
+   "CSV Import",
+   "Network Discovery"
+  ],
+  0,
+  "Batch Provisioning"
+ ],
+ "Simulated stream timeout and refresh draft recovery": [
+  "Verify Connection\nConnection timeout — host unreachable (simulated check)",
+  "QA draft",
+  "1\nLocation & Identity\nAsset name and plant zone"
+ ],
+ "Category-only selection after refresh": false,
+ "System Map configuration cart hint and close": "Configuration cart\n\nCamera settings and model assignments are saved to the Control Room demo store.\n\nClose\nPlant\nChakan\nWada\nHosur\nBhiwadi\nSanand\nKharagpur\nCamera\nChoose a camera\nC-01 · Gate 1 — inbound\nC-02 · Gate 1 — outbound\nC-03 · Weighbridge\nC-04 · Casting bay A\nC-05 · Casting bay B\nC-06 · Demoulding line\nC-07 · Curing yard north\nC-08 · Curing yard south\nC-09 · Rebar cage shop\nC-10 · Batching plant\nC-11 · Stockyard crane bay\nC-12 · Despatch ramp\nC-13 · Main gate\nC-14 · Weighbridge\nC-15 · Casting bay\nC-16 · Demoulding line\nC-17 · Curing yard\nC-18 · Rebar shop\nC-19 · Batching plant\nC-20 · S",
+ "Evidence topic labels": "Evidence Room\n\nBrowse recorded clips with date and time stamps, inspect detections, and log review verdicts.\n\nRECORDED CLIPS\n8\nAll recorded detections\nNEEDS REVIEW\n3\nClick to filter pending items\nCONFIRMED\n5\nVerified incidents\nCRITICAL EVENTS\n3\n3 recorded days\nSEARCH\nDATE\nAll dates (8)\n05 Dec 2026 (4)\n04 Dec 2026 (2)\n03 Dec 2026 (2)\nCAMERA\nAll cameras\nC-01 · Gate 1 — inbound\nC-04 · Casting bay A\nC-06 · Demoulding line\nC-07 · Curing yard north\nC-10 · Batching plant\nC-11 · Stockyard crane bay\nC-12 · Despatch ramp\nVERDICT\nAll verdicts\nNeeds review\nConfirmed\nFalse alarm\nAll Models\n8\nAccess & ANPR\n",
+ "Shared access visible explanations": "Shared access\n\nGive external users read-only access to a page at Chakan using RBAC rules.\n\nGRANT PAGE ACCESS\nUsername\nPage & RBAC rule\nPlant Overview page only (Read-only Viewer)\nPlant Overview + ANPR Analytics & Reports (Read-only Viewer)\nExpires (optional)\n\nRBAC: grants plant.view + analytics.view. Denies Control Room, Evidence, Model Registry, and all write actions.\n\nGrant access\nPAGE ACCESS LIST\n0 entries\n\nNo access granted yet. Enter a username above to share a page.\n\nSIMPLE LOG\n0 events\n\nNo activity logged yet. Grants, revocations, and page views will appear here."
+}

@@ -1,4 +1,4 @@
-import { validateCamera, type Camera, type CameraAssignment, type CameraProtocol } from './camera'
+import { cameraCompatibility, validateCamera, type Camera, type CameraAssignment, type CameraProtocol } from './camera'
 import type { ModelDefinition } from './model'
 
 export interface DeploymentProfile {
@@ -147,6 +147,7 @@ export function buildAssignmentsForProfile(
   cameraId: string,
   profile: DeploymentProfile,
   definitions: ModelDefinition[],
+  camera?: Camera,
 ): CameraAssignment[] {
   const byId = new Map(definitions.map(d => [d.id, d]))
   const out: CameraAssignment[] = []
@@ -155,6 +156,7 @@ export function buildAssignmentsForProfile(
     for (const modelId of modEntry.modelIds) {
       const def = byId.get(modelId)
       if (!def || def.status === 'absent' || !def.classes.length) continue
+      if (camera && !cameraCompatibility(camera, def).ok) continue
       const thresholdOverrides: Record<string, number> = {}
       for (const cls of def.classes) thresholdOverrides[cls.id] = modEntry.minConfidence
       out.push({
@@ -223,6 +225,7 @@ export function parseCameraCsv(
 
   const knownHosts = new Set(existingCameras.map(c => c.host.trim().toLowerCase()))
   const knownIds = new Set(existingCameras.map(c => c.id.trim().toUpperCase()))
+  const knownNames = new Set(existingCameras.map(c => c.name.trim().toLowerCase()))
   let nextNum =
     existingCameras.reduce((max, c) => Math.max(max, Number(c.id.replace(/\D/g, '')) || 0), 0) + 1
 
@@ -236,10 +239,22 @@ export function parseCameraCsv(
     const rawId = get('id', 0).trim()
     const name = get('name', 1).trim()
     const zone = get('zone', 2).trim() || 'Production'
-    const rawProto = (get('protocol', 3).trim().toLowerCase() || 'rtsp') as CameraProtocol
-    const protocol: CameraProtocol = VALID_PROTOCOLS.includes(rawProto) ? rawProto : 'rtsp'
+    const rawProtoText = get('protocol', 3).trim().toLowerCase()
+    if (rawProtoText && !VALID_PROTOCOLS.includes(rawProtoText as CameraProtocol)) {
+      invalid.push({ row: i + 1, name: name || rawId || `Row ${i + 1}`, zone, reason: `Unsupported protocol "${rawProtoText}".` })
+      continue
+    }
+    const protocol: CameraProtocol = (rawProtoText || 'rtsp') as CameraProtocol
     const host = get('host', 4).trim()
-    const portVal = Number(get('port', 5)) || 554
+    const rawPortText = get('port', 5).trim()
+    let portVal = 554
+    if (rawPortText) {
+      if (!/^\d+$/.test(rawPortText)) {
+        invalid.push({ row: i + 1, name: name || rawId || `Row ${i + 1}`, zone, reason: `Invalid port "${rawPortText}".` })
+        continue
+      }
+      portVal = Number(rawPortText)
+    }
     const streamUrl = get('streamUrl', 6).trim() || `${protocol}://${host}:${portVal}/stream1`
     const width = Number(get('width', 7)) || 1920
     const height = Number(get('height', 8)) || 1080
@@ -251,12 +266,16 @@ export function parseCameraCsv(
 
     const id = rawId || `C-${String(nextNum++).padStart(3, '0')}`
 
-    if (knownIds.has(id.toUpperCase()) || (host && knownHosts.has(host.toLowerCase()))) {
+    if (knownIds.has(id.toUpperCase()) || (host && knownHosts.has(host.toLowerCase())) || (name && knownNames.has(name.toLowerCase()))) {
       duplicates.push({
         row: i + 1,
         id,
         host,
-        reason: knownIds.has(id.toUpperCase()) ? `Duplicate camera ID ${id}` : `Host ${host} already registered`,
+        reason: knownIds.has(id.toUpperCase())
+          ? `Duplicate camera ID ${id}`
+          : name && knownNames.has(name.toLowerCase())
+            ? `Camera name "${name}" is already registered`
+            : `Host ${host} already registered`,
       })
       continue
     }
@@ -297,6 +316,7 @@ export function parseCameraCsv(
 
     knownIds.add(id.toUpperCase())
     knownHosts.add(host.toLowerCase())
+    if (name) knownNames.add(name.toLowerCase())
     valid.push(candidate)
   }
 

@@ -1,0 +1,59 @@
+{
+ "Model registered without category or camera": "http://127.0.0.1:5187/site/chakan/registry/models/qa-standalone-rule",
+ "Model renamed via keyboard and persisted across reload": true,
+ "Camera registration destination": [
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  []
+ ],
+ "Repeated camera name": [
+  "http://127.0.0.1:5187/site/chakan/live/camera/new",
+  [
+   "A camera with this name is already registered."
+  ]
+ ],
+ "Repeated host and URL with different name": [
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  []
+ ],
+ "New cameras visible in inventory": [
+  "\tC-33 QA camera A\nRTSP · 192.0.2.25\n\tQA Zone\tUnassigned\t\nOFFLINE\nFailed\n\t\nEdit\n Retry\n Models\nDisable\nRemove",
+  "\tC-34 QA camera B\nRTSP · 192.0.2.25\n\tQA Zone\tUnassigned\t\nOFFLINE\nFailed\n\t\nEdit\n Retry\n Models\nDisable\nRemove"
+ ],
+ "Disable one camera": {
+  "dialogs": [],
+  "status": [
+   "Success\nGate 1 — inbound disabled."
+  ]
+ },
+ "Remove camera then cancel": [
+  "Remove Gate 1 — inbound (C-01) from this plant? Its model assignments will no longer apply."
+ ],
+ "Control Room arrow, refresh, back, forward and theme": [
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  "http://127.0.0.1:5187/site/chakan/live",
+  "http://127.0.0.1:5187/site/chakan/live?tab=cameras",
+  "dark"
+ ],
+ "Failed camera assignment and another open model tab after unassign": [
+  "Plate detector",
+  "Precast Plant — Chakan\nChakan\nC-01, C-02, C-03, C-33",
+  "Precast Plant — Chakan\nChakan\nC-01, C-02, C-03",
+  "Precast Plant — Chakan\nChakan\nC-01, C-02, C-03"
+ ],
+ "Desktop tooltip hover, keyboard focus, Escape": [
+  "visible",
+  "visible",
+  "hidden"
+ ],
+ "Offline transition alerts in camera inventory": [],
+ "Duplicate model error": [
+  "A model with this name already exists."
+ ],
+ "System Map controls": [
+  "SafeAct // Workflow\nDemo\nFleet\nPlant\nAll accessible plants (6)\nChakan\nWada\nHosur\nBhiwadi\nSanand\nKharagpur\nAdd to workflow\nTour\nHome\nPlants\nCategories\nModels\nWorkspaces\nReports\nEdge\nDashboard\nAccess control\nConfiguration cart\nFlows\nLabels",
+  [
+   "Find a node"
+  ]
+ ]
+}

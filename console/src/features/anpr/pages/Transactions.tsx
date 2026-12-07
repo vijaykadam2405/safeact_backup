@@ -47,7 +47,7 @@ export default function Transactions() {
     return ledger.filter(tx => {
       if (statusFilter !== 'All' && tx.status !== statusFilter) return false;
       if (!q) return true;
-      const hay = `${tx.id} ${tx.plate} ${tx.driver.name} ${tx.vehicle.owner} ${tx.material.declared} ${tx.material.challanNo}`.toLowerCase();
+      const hay = `${tx.id} ${tx.plate} ${tx.driver?.name ?? ''} ${tx.vehicle?.owner ?? ''} ${tx.material?.declared ?? ''} ${tx.material?.challanNo ?? ''}`.toLowerCase();
       return hay.includes(q);
     });
   }, [ledger, query, statusFilter]);
@@ -67,9 +67,9 @@ export default function Transactions() {
   };
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 sm:p-6 space-y-5 min-w-0 max-w-full">
       {/* KPI summary */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         <button
           type="button"
           onClick={() => updateParam('status', 'All')}
@@ -132,9 +132,9 @@ export default function Transactions() {
       </div>
 
       {/* Ledger table card */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between flex-wrap gap-3 px-5 py-4 border-b border-slate-100">
-          <div className="relative flex-1 min-w-[220px] max-w-sm">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden min-w-0">
+        <div className="flex items-center justify-between flex-wrap gap-3 px-4 sm:px-5 py-4 border-b border-slate-100">
+          <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px] max-w-sm">
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="search"

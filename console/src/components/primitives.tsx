@@ -1,3 +1,4 @@
+import { InfoTooltip } from './InfoTooltip'
 import type { ReactNode } from 'react'
 import { SHIPPABLE, type Availability, type Licence, type ModelDef } from '@/registry'
 
@@ -18,7 +19,7 @@ export function Panel({
     <section className="panel">
       <header className="ptitle">
         <h3>{title}</h3>
-        {hint ? <span className="hint">{hint}</span> : null}
+        {typeof hint === 'string' ? <InfoTooltip title={title} description={hint} /> : hint}
       </header>
       {children}
     </section>

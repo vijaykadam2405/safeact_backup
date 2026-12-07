@@ -15,11 +15,16 @@ const recentVisits = [
 export default function VehicleDetails() {
   const { id } = useParams();
   const vehiclePlate = id ? id.replace(/-/g, ' ') : 'MH 12 AB 1234';
-  const [vehicles] = useAnprCollection('vehicles', ALL_VEHICLES);
+  const [vehicles, setVehicles] = useAnprCollection('vehicles', ALL_VEHICLES);
   const vehicle = vehicles.find(item => item.plate.replace(/\s+/g, '').toUpperCase() === vehiclePlate.replace(/\s+/g, '').toUpperCase());
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('Overview');
 
+  if (!vehicle) return <section><h2>Vehicle not found</h2><button onClick={() => navigate('/vehicles')}>Back to vehicles</button></section>;
+  const editOwner = () => {
+    const owner = window.prompt('Vehicle owner', vehicle.owner)?.trim();
+    if (owner) setVehicles(current => current.map(item => item.plate === vehicle.plate ? { ...item, owner } : item));
+  };
   return (
     <div className="p-6 space-y-5">
       {/* Header */}
@@ -36,11 +41,11 @@ export default function VehicleDetails() {
               </span>
               <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200">{vehicle?.status ?? 'Sample'}</span>
             </div>
-            <p className="text-[12px] text-slate-500 mt-1">{vehicle?.transporter || vehicle?.owner || 'Sample vehicle details'}</p>
+            <p className="text-[12px] text-slate-500 mt-1">{[vehicle.owner, vehicle.transporter].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
         <div className="flex gap-2">
-          <button className="px-4 py-2 border border-slate-300 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">Edit Vehicle</button>
+          <button onClick={editOwner} className="px-4 py-2 border border-slate-300 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">Edit owner</button>
           <button onClick={() => navigate('/gate/exit/match')} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-[13px] font-semibold text-white transition">
             Process Exit <ArrowRight size={13} />
           </button>
@@ -183,12 +188,10 @@ export default function VehicleDetails() {
               <button onClick={() => navigate('/gate/exit/match')} className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold rounded-lg transition">
                 Process Exit Now
               </button>
-              <button className="w-full py-2.5 border border-slate-300 text-slate-600 text-[13px] font-medium rounded-lg hover:bg-slate-50 transition">
+              <button onClick={() => navigate(`/transaction/${encodeURIComponent(vehicle.txn)}`)} className="w-full py-2.5 border border-slate-300 text-slate-600 text-[13px] font-medium rounded-lg hover:bg-slate-50 transition">
                 View Full Transaction
               </button>
-              <button className="w-full py-2.5 border border-red-200 text-red-600 text-[13px] font-medium rounded-lg hover:bg-red-50 transition">
-                Report Incident
-              </button>
+
             </div>
           </div>
         </div>

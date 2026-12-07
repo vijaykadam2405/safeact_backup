@@ -41,6 +41,9 @@ export interface Camera {
   mmPerPx?: number
   tags: string[]
   status: CameraStatus
+  setupIncomplete?: boolean
+  previousStatus?: CameraStatus
+  previousLifecycle?: CameraLifecycleState
   health: CameraHealth
   lifecycleState?: CameraLifecycleState
   failureReason?: string
@@ -89,6 +92,7 @@ export type Compatibility = { ok: boolean; reasons: string[] }
 export function cameraCompatibility(camera: Camera, def: ModelDefinition): Compatibility {
   const reasons: string[] = []
   if (camera.status === 'disabled') reasons.push('camera is disabled')
+  else if (camera.setupIncomplete || deriveLifecycleState(camera) !== 'active') reasons.push('complete camera configuration first')
   if (def.requires.minWidth && camera.width < def.requires.minWidth) reasons.push(`needs width of at least ${def.requires.minWidth}px`)
   if (def.requires.minFps && camera.fps < def.requires.minFps) reasons.push(`needs at least ${def.requires.minFps} fps`)
   if (def.requires.needsScale && !camera.mmPerPx) reasons.push('needs a mm-per-pixel calibration')
@@ -105,12 +109,33 @@ const SCHEMES: Record<CameraProtocol, string[]> = {
   file: ['file:', '/', './'],
 }
 
+export function hasStreamUrlCredentials(streamUrl: string): boolean {
+  const match = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(streamUrl.trim())
+  return Boolean(match && match[1].includes('@'))
+}
+
+export function stripStreamUrlCredentials(streamUrl: string): string {
+  return streamUrl.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#@]+@/i, '$1')
+}
+
 export function validateCamera(input: Partial<Camera>): string[] {
   const errors: string[] = []
   if (!input.name?.trim()) errors.push('Name is required.')
   if (!input.zone?.trim()) errors.push('Zone is required.')
   if (!input.protocol) errors.push('Protocol is required.')
-  else if (!input.streamUrl || !SCHEMES[input.protocol].some(prefix => input.streamUrl!.startsWith(prefix))) errors.push(`Stream URL must start with ${SCHEMES[input.protocol].join(' or ')}.`)
+  else if (!input.streamUrl?.trim() || !SCHEMES[input.protocol].some(prefix => input.streamUrl!.trim().startsWith(prefix))) {
+    errors.push(`Stream URL must start with ${SCHEMES[input.protocol].join(' or ')}.`)
+  } else {
+    const trimmed = input.streamUrl.trim()
+    if (hasStreamUrlCredentials(trimmed)) {
+      errors.push('Do not embed username or password inside the stream URL; use the dedicated credential fields instead.')
+    }
+    if (['rtsp', 'onvif', 'http-mjpeg', 'webrtc'].includes(input.protocol)) {
+      const authority = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(trimmed)?.[1] ?? ''
+      const cleanHost = authority.replace(/^[^@]*@/, '').replace(/:\d+$/, '')
+      if (!cleanHost) errors.push('Stream URL must include a valid host or IP address.')
+    }
+  }
   if (!input.host?.trim()) errors.push('Host or address is required.')
   if (input.port !== undefined && (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) errors.push('Port must be 1-65535.')
   if (!input.width || !input.height || input.width < 160 || input.height < 120) errors.push('Resolution is too small.')

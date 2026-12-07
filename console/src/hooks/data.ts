@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listPlants, PLANT_DIRECTORY_CHANGED, PLANT_DIRECTORY_KEY } from '@/data/plantDirectory'
 import { services } from '@/services'
-import { CAMERA_DATA_CHANGED, SERVICE_STORAGE_PREFIX } from '@/services/changes'
+import { CAMERA_DATA_CHANGED, SERVICE_STORAGE_PREFIX, SHARING_DATA_CHANGED } from '@/services/changes'
 import type { AnalyticsQuery } from '@/domain/detection'
 import { useAsync, type AsyncState } from './useAsync'
 
@@ -54,7 +54,27 @@ export function useFleetCameraCounts(siteIds: string[]) {
     return [siteId, { cameras: cameras.length, camerasArmed: cameras.filter(item => item.status !== 'disabled' && armed.has(item.id)).length }] as const
   }))), [siteKey])
 }
+export function useSharingDataChanges(reload: () => void) {
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === null || (event.key.startsWith(SERVICE_STORAGE_PREFIX) && /:(policies|groups|audit)$/.test(event.key))) reload()
+    }
+    window.addEventListener(SHARING_DATA_CHANGED, reload)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener(SHARING_DATA_CHANGED, reload)
+      window.removeEventListener('storage', sync)
+    }
+  }, [reload])
+}
+
+function useSyncedSharing<T>(load: () => Promise<T>, deps: unknown[]): AsyncState<T> {
+  const state = useAsync(load, deps)
+  useSharingDataChanges(state.reload)
+  return state
+}
+
 export const usePlantAnalytics = (query: AnalyticsQuery) => useAsync(() => services.analytics.plant(query), [query.siteId, query.rangeDays, query.moduleId])
-export const useSharePolicies = (siteId: string) => useAsync(() => services.sharing.listPolicies(siteId), [siteId])
-export const useAudit = (siteId: string) => useAsync(() => services.sharing.listAudit(siteId), [siteId])
-export const useShareGroups = (siteId: string) => useAsync(() => services.sharing.listGroups(siteId), [siteId])
+export const useSharePolicies = (siteId: string) => useSyncedSharing(() => services.sharing.listPolicies(siteId), [siteId])
+export const useAudit = (siteId: string) => useSyncedSharing(() => services.sharing.listAudit(siteId), [siteId])
+export const useShareGroups = (siteId: string) => useSyncedSharing(() => services.sharing.listGroups(siteId), [siteId])

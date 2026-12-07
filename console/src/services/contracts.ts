@@ -11,7 +11,10 @@ import type { AccessAudit, ShareGroup, SharePolicy } from '@/domain/sharing'
  */
 export interface ModelApi {
   listDefinitions(): Promise<ModelDefinition[]>
-  saveDefinition(def: ModelDefinition, options?: { createOnly?: boolean }): Promise<ModelDefinition>
+  saveDefinition(
+    def: ModelDefinition,
+    options?: { createOnly?: boolean; expectedRevision?: number; expectedSnapshot?: ModelDefinition },
+  ): Promise<ModelDefinition>
   addClass(modelId: string, check: ClassDef): Promise<ModelDefinition>
   listInstances(siteId: string): Promise<ModelInstance[]>
   saveInstance(instance: ModelInstance): Promise<ModelInstance>
@@ -19,8 +22,9 @@ export interface ModelApi {
 
 export interface CameraApi {
   list(siteId: string): Promise<Camera[]>
-  save(camera: Camera): Promise<Camera>
+  save(camera: Camera, options?: { create?: boolean; expected?: Camera; setupOnly?: boolean }): Promise<Camera>
   saveBatch(siteId: string, cameras: Camera[]): Promise<Camera[]>
+  setLifecycle?(siteId: string, cameraIds: string[], enabled: boolean): Promise<Camera[]>
   remove(siteId: string, cameraId: string): Promise<void>
   testConnection(camera: Partial<Camera>): Promise<{ ok: boolean; latencyMs?: number; message: string }>
   listAssignments(siteId: string): Promise<CameraAssignment[]>

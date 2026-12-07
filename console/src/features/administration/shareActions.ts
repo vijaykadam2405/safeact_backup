@@ -47,6 +47,15 @@ export function resolveRecipients(siteId: string, audience: SharePolicy['audienc
   return outside.filter(account => members.includes(account.userId)).map(account => account.userId)
 }
 
+export function describePolicyRbac(scopes: ShareScope[]): { rbacRole: string; pageLabel: string; permissions: string[] } {
+  const hasAnpr = scopes.includes('anpr.analytics') || scopes.includes('reports')
+  return {
+    rbacRole: hasAnpr ? 'ANPR Viewer (Read-only)' : 'Viewer (Read-only)',
+    pageLabel: hasAnpr ? 'Plant Overview + ANPR' : 'Plant Overview',
+    permissions: ['plant.view', ...scopesToPermissions(scopes)],
+  }
+}
+
 /**
  * Policies are the rich record (scopes, camera filter, groups, requests). The
  * session grants they create are what the route guards enforce, so the two are
@@ -55,20 +64,32 @@ export function resolveRecipients(siteId: string, audience: SharePolicy['audienc
 export function useShareActions(siteId: string) {
   const { session, grantAccess, revokeAccess } = useSession()
   const actor = session?.userId ?? 'unknown'
-  const audit = (action: string, reference: string, scope?: ShareScope) => services.sharing.recordAudit({ siteId, actorId: actor, action, reference, scope })
+  const actorRole = session?.role ?? 'Admin'
+  const audit = (action: string, reference: string, rbacRole: string, permissions: string[], scope?: ShareScope) =>
+    services.sharing.recordAudit({ siteId, actorId: actor, actorRole, action, rbacRole, permissions, scope, reference })
 
-  const activate = async (policy: SharePolicy, recipientIds: string[]): Promise<string | null> => {
+  const activate = async (policy: SharePolicy, recipientIds: string[], auditAction?: string): Promise<string | null> => {
     if (!recipientIds.length) return 'No eligible recipients for this audience.'
     const permissions = scopesToPermissions(policy.scopes)
+    const { rbacRole, permissions: fullPermissions } = describePolicyRbac(policy.scopes)
     const grantIds: string[] = []
     for (const recipientId of recipientIds) {
+      if (recipientId.startsWith('ext:')) {
+        upsertExternalUser(recipientId.slice(4), 'external')
+      }
       const id = grantAccess(siteId, recipientId, permissions, policy.expiresAt)
       if (!id) { grantIds.forEach(revokeAccess); return 'Could not grant access. Check the recipients and the expiry date.' }
       grantIds.push(id)
     }
-    await services.sharing.savePolicy({ ...policy, status: 'active', recipientIds, grantIds, decidedBy: actor })
-    await audit(policy.status === 'pending' ? 'Request approved' : 'Policy created', recipientIds.map(userName).join(', '))
-    return null
+    try {
+      await services.sharing.savePolicy({ ...policy, status: 'active', recipientIds, grantIds, decidedBy: actor })
+      const label = auditAction ?? (policy.status === 'pending' ? 'Request approved' : 'Policy created')
+      await audit(label, recipientIds.map(userName).join(', '), rbacRole, fullPermissions)
+      return null
+    } catch (reason) {
+      grantIds.forEach(revokeAccess)
+      return reason instanceof Error ? reason.message : 'Could not save the access policy. Grants were rolled back.'
+    }
   }
 
   return {
@@ -82,14 +103,22 @@ export function useShareActions(siteId: string) {
       if (!scopes.length) return 'Keep at least one scope, or deny the request.'
       return activate({ ...policy, scopes }, policy.recipientIds)
     },
+    async regrant(policy: SharePolicy, scopes: ShareScope[] = policy.scopes): Promise<string | null> {
+      if (!scopes.length) return 'Keep at least one scope to restore access.'
+      const nextExpiresAt =
+        policy.expiresAt && Date.parse(policy.expiresAt) > Date.now() ? policy.expiresAt : undefined
+      return activate({ ...policy, scopes, expiresAt: nextExpiresAt }, policy.recipientIds, 'Access re-granted')
+    },
     async deny(policy: SharePolicy) {
+      const { rbacRole } = describePolicyRbac(policy.scopes)
       await services.sharing.savePolicy({ ...policy, status: 'denied', decidedBy: actor })
-      await audit('Request denied', policy.recipientIds.map(userName).join(', '))
+      await audit('Request denied', policy.recipientIds.map(userName).join(', '), rbacRole, [])
     },
     async revoke(policy: SharePolicy) {
+      const { rbacRole } = describePolicyRbac(policy.scopes)
       policy.grantIds.forEach(revokeAccess)
       await services.sharing.savePolicy({ ...policy, status: 'revoked', decidedBy: actor })
-      await audit('Policy revoked', policy.recipientIds.map(userName).join(', '))
+      await audit('Policy revoked', policy.recipientIds.map(userName).join(', '), rbacRole, [])
     },
   }
 }

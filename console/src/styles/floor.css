@@ -1373,9 +1373,12 @@
   .cr-wall-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cr-add-cam-btn { margin-left: 0; }
   .cr-cameras-cta { margin-left: 0; width: 100%; }
+  .control-floor, .control-floor > *, .cr-panel-stack, .cr-panel-stack > * { min-width: 0; max-width: 100%; }
 }
 @media (max-width: 540px) {
-  .control-search { width: 100%; }
+  .control-search { width: 100%; min-width: 0; }
+  .cr-cameras-bar select { flex: 1 1 140px; min-width: 0; max-width: 100%; }
+  .cr-cameras-cta .btn { flex: 1 1 auto; justify-content: center; }
   .control-tabs { width: 100%; }
   .control-tabs button { flex: 1 1 42%; justify-content: center; }
   .cr-state-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }

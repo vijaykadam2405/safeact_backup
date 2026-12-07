@@ -1,0 +1,130 @@
+{
+ "Login controls": "SAFEACT VISION\nSign in\n\nEnter your username and password to open your workspace.\n\nUsername\nPassword\nShow\nSign in\n\nFrontend demo · Users granted shared access can sign in with their shared username and password user123.",
+ "inbound/captured": {
+  "actual": "http://127.0.0.1:5187/site/chakan/module/access/inbound/captured",
+  "headings": [
+   "Access & ANPR"
+  ],
+  "controls": 7
+ },
+ "outbound/captured": {
+  "actual": "http://127.0.0.1:5187/site/chakan/module/access/outbound/captured",
+  "headings": [
+   "Access & ANPR"
+  ],
+  "controls": 7
+ },
+ "outbound/success": {
+  "actual": "http://127.0.0.1:5187/site/chakan/module/access/outbound/success",
+  "headings": [
+   "Access & ANPR",
+   "PLATE CAPTURE — ANPR RECOGNITION",
+   "DRIVER, VEHICLE & MATERIAL RECORDS",
+   "WEIGHT COMPARISON — WEIGHBRIDGE DATA"
+  ],
+  "controls": 8
+ },
+ "login": {
+  "actual": "http://127.0.0.1:5187/site/chakan/module/access/dashboard",
+  "headings": [
+   "Access & ANPR"
+  ],
+  "controls": 13
+ },
+ "reports/summary": {
+  "actual": "http://127.0.0.1:5187/site/chakan/module/access/reports/summary",
+  "headings": [
+   "Access & ANPR",
+   "Report view not found"
+  ],
+  "controls": 4
+ },
+ "stack": [
+  "Success\nGate 1 — inbound disabled.\n?",
+  "Success\nGate 1 — outbound disabled.\n?"
+ ],
+ "models theme": "dark",
+ "cameras theme": "dark",
+ "overflow-elements": [
+  [
+   "A",
+   "mbtn ",
+   451
+  ],
+  [
+   "SPAN",
+   "t",
+   432
+  ],
+  [
+   "SPAN",
+   "",
+   439
+  ],
+  [
+   "A",
+   "mbtn ",
+   614
+  ],
+  [
+   "SPAN",
+   "mbtn-ico",
+   487
+  ],
+  [
+   "svg",
+   "[object SVGAnimatedString]",
+   486
+  ],
+  [
+   "path",
+   "[object SVGAnimatedString]",
+   475
+  ],
+  [
+   "path",
+   "[object SVGAnimatedString]",
+   484
+  ],
+  [
+   "path",
+   "[object SVGAnimatedString]",
+   484
+  ],
+  [
+   "path",
+   "[object SVGAnimatedString]",
+   475
+  ],
+  [
+   "path",
+   "[object SVGAnimatedString]",
+   481
+  ],
+  [
+   "SPAN",
+   "t",
+   588
+  ],
+  [
+   "SPAN",
+   "pip live",
+   602
+  ],
+  [
+   "A",
+   "mbtn ",
+   782
+  ],
+  [
+   "SPAN",
+   "mbtn-ico",
+   650
+  ]
+ ],
+ "map-search": "SafeAct // Workflow\nDemo\nFleet\nPlant\nAll accessible plants (6)\nChakan\nWada\nHosur\nBhiwadi\nSanand\nKharagpur\nAdd to workflow\n\nNo nodes match your search.\n\nTour\nHome\nPlants\nCategories\nModels\nWorkspaces\nReports\nEdge\nDashboard\nAccess control\nConfiguration cart\nFlows\nLabels",
+ "viewer": "Access not granted\n\nThis plant’s admin has not granted your account access to this page.\n\nReturn home\nRequest access to Chakan Plant Overview\n\nAsk Chakan’s administrator for read-only access to the Plant Overview page.\n\nRequest Plant Overview access",
+ "viewer own plant": [
+  "Access not granted"
+ ]
+}

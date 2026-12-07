@@ -49,6 +49,7 @@ export interface ModelDefinition {
   requires: { minWidth?: number; minFps?: number; needsScale?: boolean }
   licence: Licence
   status: ModelStatus
+  revision?: number
 }
 
 /** A model as configured for one plant. */

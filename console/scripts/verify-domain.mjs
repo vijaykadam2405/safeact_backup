@@ -45,6 +45,13 @@ try {
   check(camera.cameraCompatibility({ ...cam, width: 1920, fps: 25, mmPerPx: 0.4 }, def).ok, 'Compatible camera passes')
   check(!camera.cameraCompatibility({ ...cam, width: 1920, mmPerPx: 0.4 }, { ...def, status: 'absent' }).ok, 'Untrained model is incompatible')
 
+  for (const lifecycleState of ['failed', 'queued', 'testing', 'configuring', 'waiting_activation']) {
+    check(!camera.cameraCompatibility({ ...cam, width: 1920, mmPerPx: 0.4, lifecycleState }, def).ok,
+      `A camera in ${lifecycleState} cannot receive new model assignments`)
+  }
+  check(!camera.cameraCompatibility({ ...cam, width: 1920, mmPerPx: 0.4, setupIncomplete: true }, def).ok,
+    'An incomplete setup cannot receive assignments even when its status reads online')
+
   const analytics = demoAnalytics({ siteId: 'wada', rangeDays: 30 })
   const policy = { id: 'p', sourceSiteId: 'wada', audience: { type: 'user', id: 'u' }, scopes: ['charts', 'trends'], status: 'active', requestedBy: 'x', createdAt: new Date().toISOString() }
   const view = sharing.buildShareView(analytics, policy)

@@ -42,7 +42,7 @@ export interface ProvisioningFailedItem {
 export interface ProvisioningSummary {
   siteId: string
   jobId: string
-  status: 'idle' | 'running' | 'paused' | 'load_paused' | 'completed' | 'cancelled'
+  status: 'idle' | 'scheduled' | 'running' | 'paused' | 'load_paused' | 'completed' | 'cancelled'
   scheduleMode: 'immediate' | 'off-hours'
   pilotPhase: 'pending' | 'running' | 'passed' | 'halted'
   pilotSize: number
@@ -355,41 +355,12 @@ async function runTick(siteId: string) {
     if (pilotStillRunning && !task.isPilot) continue
     if (activatedInWave >= waveCap) break
     const cam = camMap.get(task.cameraId)
-    task.state = 'active'
-    task.updatedAt = nowIso
-    activatedInWave++
-    if (cam) {
-      cameraUpdates.push({
-        ...cam,
-        status: 'online',
-        lifecycleState: 'active',
-        failureReason: undefined,
-        stateUpdatedAt: nowIso,
-        health: {
-          ...cam.health,
-          lastSeen: nowIso,
-          fpsActual: Number(Math.max(1, cam.fps - 0.3).toFixed(1)),
-          bitrateMbps: cam.width >= 1920 ? 3.81 : 1.92,
-          dropRatePct: 0.2,
-          uptime24hPct: 99.6,
-          lastError: undefined,
-        },
-      })
-    }
-  }
-
-  // 4. Configuring -> Waiting to Activate (auto-assigns zone DeploymentProfile in batch)
-  for (const task of job.tasks) {
-    if (task.state !== 'configuring') continue
-    if (pilotStillRunning && !task.isPilot) continue
-    const cam = camMap.get(task.cameraId)
     if (!cam) {
       task.state = 'failed'
-      task.reason = 'Camera removed during configuration'
+      task.reason = 'Camera removed before activation'
       task.updatedAt = nowIso
       continue
     }
-
     const rule = ruleMap.get(task.zone.toLowerCase()) ?? defaultZoneRule(task.zone)
     const profile = profileMap.get(rule.profileId) ?? profiles[0]
     const profileAssignments = buildAssignmentsForProfile(siteId, cam.id, profile, definitions)
@@ -401,7 +372,7 @@ async function runTick(siteId: string) {
       const modelId = asg.instanceId.replace(`${siteId}:`, '')
       const def = definitions.find(d => d.id === modelId)
       if (!def) continue
-      const compat = cameraCompatibility({ ...cam, status: 'online' }, def)
+      const compat = cameraCompatibility({ ...cam, status: 'online', lifecycleState: 'active' }, def)
       if (compat.ok) {
         if (!ensuredInstances.has(def.id)) {
           const inst = await services.models.saveInstance({ ...createInstance(def, siteId), enabled: true })
@@ -429,6 +400,41 @@ async function runTick(siteId: string) {
     }
 
     newAssignments.push(...compatibleAssignments)
+    task.state = 'active'
+    task.updatedAt = nowIso
+    activatedInWave++
+    cameraUpdates.push({
+      ...cam,
+      status: 'online',
+      lifecycleState: 'active',
+      failureReason: undefined,
+      stateUpdatedAt: nowIso,
+      health: {
+        ...cam.health,
+        lastSeen: nowIso,
+        fpsActual: Number(Math.max(1, cam.fps - 0.3).toFixed(1)),
+        bitrateMbps: cam.width >= 1920 ? 3.81 : 1.92,
+        dropRatePct: 0.2,
+        uptime24hPct: 99.6,
+        lastError: undefined,
+      },
+    })
+  }
+
+  // 4. Configuring -> Waiting to Activate
+  for (const task of job.tasks) {
+    if (task.state !== 'configuring') continue
+    if (pilotStillRunning && !task.isPilot) continue
+    const cam = camMap.get(task.cameraId)
+    if (!cam) {
+      task.state = 'failed'
+      task.reason = 'Camera removed during configuration'
+      task.updatedAt = nowIso
+      continue
+    }
+
+    const rule = ruleMap.get(task.zone.toLowerCase()) ?? defaultZoneRule(task.zone)
+    const profile = profileMap.get(rule.profileId) ?? profiles[0]
     task.state = 'waiting_activation'
     task.updatedAt = nowIso
     cameraUpdates.push({
@@ -544,6 +550,14 @@ export async function startProvisioningJob(
   targetCameras: Camera[],
   options: { scheduleMode?: 'immediate' | 'off-hours'; resetExisting?: boolean } = {},
 ): Promise<ProvisioningSummary> {
+  const activeJob = loadJob(siteId)
+  if (
+    activeJob &&
+    !options.resetExisting &&
+    (activeJob.status === 'running' || activeJob.status === 'paused' || activeJob.status === 'load_paused' || activeJob.status === 'scheduled')
+  ) {
+    throw new Error(`A provisioning pipeline (${activeJob.status.replace('_', ' ')}) is already open for this plant.`)
+  }
   const nowIso = new Date().toISOString()
   const drafted = targetCameras.map<Camera>(c => ({
     ...c,
@@ -554,11 +568,13 @@ export async function startProvisioningJob(
 
   await services.cameras.saveBatch(siteId, drafted)
 
+  const scheduleMode = options.scheduleMode ?? 'immediate'
+  const scheduled = scheduleMode === 'off-hours'
   const job: StoredJob = {
     jobId: `job-${Date.now()}`,
     siteId,
-    status: 'running',
-    scheduleMode: options.scheduleMode ?? 'immediate',
+    status: scheduled ? 'scheduled' : 'running',
+    scheduleMode,
     pilotOverride: false,
     startedAt: nowIso,
     updatedAt: nowIso,
@@ -573,12 +589,14 @@ export async function startProvisioningJob(
       isPilot: drafted.length > 12 ? idx < 10 : true,
     })),
     logs: [
-      `Started ${drafted.length}-camera pipeline (${drafted.length > 12 ? '10-camera pilot batch first' : 'single wave'}).`,
+      scheduled
+        ? `Scheduled ${drafted.length}-camera rollout for off-hours maintenance window (queued, waiting for window or manual start).`
+        : `Started ${drafted.length}-camera pipeline (${drafted.length > 12 ? '10-camera pilot batch first' : 'single wave'}).`,
     ],
   }
 
   saveJob(siteId, job)
-  scheduleStep(siteId, 60)
+  if (!scheduled) scheduleStep(siteId, 60)
   return summarizeJob(job, siteId)!
 }
 

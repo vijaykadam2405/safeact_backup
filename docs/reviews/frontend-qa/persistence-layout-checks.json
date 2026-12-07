@@ -1,0 +1,91 @@
+{
+ "storage error": [
+  "Browser storage is unavailable. Your changes were not saved."
+ ],
+ "retained name": "QA storage error",
+ "double submit saved camera count": 1,
+ "map camera picker includes saved camera": 1,
+ "health page sizes": [
+  "25",
+  "50",
+  "100"
+ ],
+ "Rows per page": [
+  "25",
+  "50",
+  "100"
+ ],
+ "Apply deployment profile to camera": [
+  "Apply profile…",
+  "Gate ANPR Standard",
+  "Production PPE & Fire Safety",
+  "Yard Vehicle & Hazard Zone",
+  "Warehouse Floor PPE",
+  "QC Surface & Metrology"
+ ],
+ "map plant filter": "chakan",
+ "contrast control-room": [
+  [
+   "A three-stage cascade: find the plate, find each text r",
+   "2.75",
+   "rgb(133, 137, 139)",
+   [
+    228,
+    227,
+    221
+   ]
+  ],
+  [
+   "Single-pass detection beat the crop cascade on plant fo",
+   "2.75",
+   "rgb(133, 137, 139)",
+   [
+    228,
+    227,
+    221
+   ]
+  ],
+  [
+   "The detection half is the weak half. Person and truck c",
+   "2.75",
+   "rgb(133, 137, 139)",
+   [
+    228,
+    227,
+    221
+   ]
+  ],
+  [
+   "Texture defects have no crisp boundary, so this is patc",
+   "2.75",
+   "rgb(133, 137, 139)",
+   [
+    228,
+    227,
+    221
+   ]
+  ],
+  [
+   "Digital meters are solved. PP-OCRv6 reads 97.1% of pane",
+   "2.75",
+   "rgb(133, 137, 139)",
+   [
+    228,
+    227,
+    221
+   ]
+  ],
+  [
+   "Model definitions not linked to a specific module.",
+   "2.75",
+   "rgb(133, 137, 139)",
+   [
+    228,
+    227,
+    221
+   ]
+  ]
+ ],
+ "contrast registry": [],
+ "contrast evidence": []
+}

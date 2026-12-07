@@ -3,6 +3,7 @@ export type Permission = 'plant.view' | 'analytics.view' | 'anpr.analytics.view'
 export type SharedPermission = 'analytics.view' | 'anpr.analytics.view' | 'reports.view'
 
 export interface Session {
+  expiresAt?: number
   userId: string
   name: string
   role: Role

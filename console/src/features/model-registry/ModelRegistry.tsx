@@ -9,7 +9,6 @@ import {
   List,
   PackageCheck,
   PackageX,
-  Plus,
   Search,
   Server,
   ShieldCheck,
@@ -90,7 +89,7 @@ type RegistryTab = "usable" | "all" | "absent" | "kinds";
 export function ModelRegistry() {
   const { siteId = "" } = useParams();
   const { state } = useLocation();
-  const { can, isAdmin } = useSession();
+  const { can } = useSession();
   const { plant } = useConsole();
 
   const definitions = useModelDefinitions();
@@ -105,7 +104,7 @@ export function ModelRegistry() {
   const [licenceFilter, setLicenceFilter] = useState("all");
 
   const canManage = can(siteId, "operations.manage");
-  const adminOnly = isAdmin(siteId);
+
 
   const enriched = useMemo<EnrichedModel[]>(() => {
     const instanceMap = new Map(
@@ -320,15 +319,6 @@ export function ModelRegistry() {
           <button type="button" className="btn ghost" onClick={exportRegistryCsv}>
             <ArrowDownToLine size={15} /> Export CSV
           </button>
-          {adminOnly && (
-            <Link
-              to={`/site/${siteId}/registry/new`}
-              state={state}
-              className="btn"
-            >
-              <Plus size={15} /> Register model
-            </Link>
-          )}
         </div>
       </header>
 

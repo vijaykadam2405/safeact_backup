@@ -1,5 +1,5 @@
-import { useAnprCollection } from '../state/AnprProvider';
-import { useState } from 'react';
+import { useAnpr, useAnprCollection } from '../state/AnprProvider';
+import { useEffect, useState } from 'react';
 import { Search, Plus, X, ChevronDown, Filter, Edit2, UserX, UserCheck, Shield, Eye, EyeOff } from 'lucide-react';
 
 const ROLES = ['Admin', 'User'];
@@ -70,11 +70,13 @@ function Sel({ options, value, onChange, placeholder }: { options: string[]; val
 }
 
 export default function Users() {
+  const { notify } = useAnpr();
   const [users, setUsers]           = useAnprCollection<User>('users', INITIAL_USERS.map(user => ({ ...user, role: user.role === 'Admin' ? 'Admin' : 'User' })));
   const [search, setSearch]         = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [showModal, setShowModal]   = useState(false);
+  const [editingEmail, setEditingEmail] = useState<string | null>(null);
   const [showPwd, setShowPwd]       = useState(false);
 
   // Form
@@ -90,6 +92,49 @@ export default function Users() {
   const [pagePerms, setPagePerms]     = useState<Record<string, boolean>>({});
   const [actionPerms, setActionPerms] = useState<Record<string, boolean>>({});
 
+  const resetForm = () => {
+    setEditingEmail(null);
+    setFName(''); setFEmail(''); setFMobile(''); setFUsername(''); setFPwd('');
+    setFRole(''); setFDept(''); setFGate(''); setFStatus('Active');
+    setPagePerms({}); setActionPerms({});
+  };
+
+  useEffect(() => {
+    if (!showModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowModal(false);
+        resetForm();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showModal]);
+
+  const openCreate = () => {
+    resetForm();
+    setShowModal(true);
+  };
+
+  const openEdit = (user: User) => {
+    setEditingEmail(user.email);
+    setFName(user.name);
+    setFEmail(user.email);
+    setFMobile(user.mobile);
+    setFUsername('');
+    setFPwd('');
+    setFRole(user.role);
+    setFDept(user.dept);
+    setFGate(user.gate);
+    setFStatus(user.status);
+    setShowModal(true);
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    resetForm();
+  };
+
   const filtered = users.filter(u => {
     const q = search.toLowerCase();
     const ms = !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.toLowerCase().includes(q);
@@ -98,17 +143,38 @@ export default function Users() {
     return ms && mr && mst;
   });
 
-  function handleAdd() {
-    if (!fName || !fEmail || !fRole) return;
-    setUsers(u => [{
-      name: fName, email: fEmail, mobile: fMobile, role: fRole,
-      dept: fDept || 'Administration', gate: fGate || 'N/A (Admin)',
-      status: fStatus, lastLogin: 'Never',
-    }, ...u]);
-    setFName(''); setFEmail(''); setFMobile(''); setFUsername(''); setFPwd('');
-    setFRole(''); setFDept(''); setFGate(''); setFStatus('Active');
-    setPagePerms({}); setActionPerms({});
-    setShowModal(false);
+  function handleSave() {
+    if (!fName.trim() || !fEmail.trim() || !fRole) return;
+    const normalizedEmail = fEmail.trim().toLowerCase();
+    if (editingEmail) {
+      if (normalizedEmail !== editingEmail.toLowerCase() && users.some(u => u.email.toLowerCase() === normalizedEmail)) {
+        notify('Another account already uses this email address.', 'warning');
+        return;
+      }
+      setUsers(list => list.map(item => item.email === editingEmail ? {
+        ...item,
+        name: fName.trim(),
+        email: fEmail.trim(),
+        mobile: fMobile.trim(),
+        role: fRole,
+        dept: fDept || 'Administration',
+        gate: fGate || 'N/A (Admin)',
+        status: fStatus,
+      } : item));
+      notify(`Updated access profile for ${fName.trim()}.`);
+    } else {
+      if (users.some(u => u.email.toLowerCase() === normalizedEmail)) {
+        notify('A user with this email already exists.', 'warning');
+        return;
+      }
+      setUsers(u => [{
+        name: fName.trim(), email: fEmail.trim(), mobile: fMobile.trim(), role: fRole,
+        dept: fDept || 'Administration', gate: fGate || 'N/A (Admin)',
+        status: fStatus, lastLogin: 'Never',
+      }, ...u]);
+      notify(`Added user ${fName.trim()}.`);
+    }
+    closeModal();
   }
 
   function toggleStatus(email: string) {
@@ -126,7 +192,7 @@ export default function Users() {
           <h2 className="text-[22px] font-display font-bold text-slate-900">Users & Access Management</h2>
           <p className="text-[12px] text-slate-500 mt-0.5">{users.filter(u => u.status === 'Active').length} active users · {users.length} total</p>
         </div>
-        <button onClick={() => setShowModal(true)}
+        <button type="button" onClick={openCreate}
           className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-display font-semibold text-[13px] rounded-xl transition shadow-sm">
           <Plus size={15} /> Add User
         </button>
@@ -199,7 +265,7 @@ export default function Users() {
                 <td className="px-3 py-3 text-[11px] text-slate-500 whitespace-nowrap">{u.lastLogin}</td>
                 <td className="px-3 py-3">
                   <div className="flex items-center gap-1.5">
-                    <button className="p-1.5 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition" title="Edit">
+                    <button type="button" onClick={() => openEdit(u)} className="p-1.5 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition" title={`Edit ${u.name}`} aria-label={`Edit ${u.name}`}>
                       <Edit2 size={11} />
                     </button>
                     <button onClick={() => toggleStatus(u.email)}
@@ -223,17 +289,27 @@ export default function Users() {
         </div>
       </div>
 
-      {/* Add User Modal */}
+      {/* Add / Edit User Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-start justify-center p-6 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-4">
+        <div
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-start justify-center p-6 overflow-y-auto"
+          onClick={e => { if (e.target === e.currentTarget) closeModal(); }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="anpr-user-dialog-title"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-4"
+          >
 
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 sticky top-0 bg-white rounded-t-2xl z-10">
               <div className="flex items-center gap-2">
                 <Shield size={16} className="text-blue-600" />
-                <h2 className="text-[15px] font-display font-bold text-slate-900">Add New User</h2>
+                <h2 id="anpr-user-dialog-title" className="text-[15px] font-display font-bold text-slate-900">
+                  {editingEmail ? 'Edit User' : 'Add New User'}
+                </h2>
               </div>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-700">
+              <button type="button" onClick={closeModal} aria-label="Close user modal" className="text-slate-400 hover:text-slate-700">
                 <X size={18} />
               </button>
             </div>
@@ -322,13 +398,13 @@ export default function Users() {
             </div>
 
             <div className="flex items-center gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/60 sticky bottom-0 rounded-b-2xl">
-              <button onClick={() => setShowModal(false)}
+              <button type="button" onClick={closeModal}
                 className="px-5 py-2.5 border border-slate-300 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-white transition">
                 Cancel
               </button>
-              <button onClick={handleAdd} disabled={!canAdd}
+              <button type="button" onClick={handleSave} disabled={!canAdd}
                 className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-display font-semibold text-[13px] rounded-xl transition">
-                Create User Account
+                {editingEmail ? 'Save User Changes' : 'Create User Account'}
               </button>
             </div>
 

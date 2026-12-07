@@ -1,3 +1,4 @@
+import { InfoTooltip } from '@/components/InfoTooltip'
 import { useEffect, useRef, useState } from 'react'
 import { cameraCompatibility, type Camera, type CameraAssignment } from '@/domain/camera'
 import { createInstance, type ModelDefinition } from '@/domain/model'
@@ -23,6 +24,9 @@ export function ConfigurationCart({ plants, inventories, definitions, initialSit
   const [siteId, setSite] = useState(initialSiteId)
   const [cameraId, setCamera] = useState(initialCameraId ?? '')
   const [editing, setEditing] = useState<'new' | 'edit' | null>(startCameraEditor ? 'new' : null)
+  const [dirty, setDirty] = useState(false)
+  const allowLeave = () => !busy && (!dirty || window.confirm('Leave the current configuration? Unsaved assignments will be discarded.'))
+  const close = () => { if (allowLeave()) onClose() }
   const [recentCamera, setRecentCamera] = useState<Camera>()
   const [busy, setBusy] = useState(false)
   const inventory = inventories[siteId]
@@ -42,30 +46,31 @@ export function ConfigurationCart({ plants, inventories, definitions, initialSit
     ref={dialog}
     className="atlas-modal-shell atlas-config-shell atlas-cart-dialog"
     aria-labelledby="atlas-config-title"
-    onCancel={event => { event.preventDefault(); if (!busy) onClose() }}
+    onCancel={event => { event.preventDefault(); close() }}
   >
     <header className="atlas-modal-topbar">
-      <div><h2 id="atlas-config-title" className="atlas-modal-title">Configuration cart</h2><p className="atlas-config-hint">Camera settings and model assignments are saved to the Control Room demo store.</p></div>
-      <button type="button" className="atlas-modal-esc" onClick={onClose} disabled={busy}>Close</button>
+      <div><h2 id="atlas-config-title" className="atlas-modal-title">Configuration cart</h2><InfoTooltip title="Configuration cart" description="Camera settings and model assignments are saved to this browser." /></div>
+      <button type="button" className="atlas-modal-esc" onClick={close} disabled={busy}>Close</button>
     </header>
     <div className="atlas-modal-body atlas-config-body">
       <div className="atlas-config-fields">
-        <label>Plant<select value={siteId} disabled={busy || !!editing} onChange={event => { setSite(event.target.value); setCamera(''); setRecentCamera(undefined) }}>
-          {plants.map(plant => <option key={plant.id} value={plant.id}>{plant.city}</option>)}
+        <label>Plant<select value={siteId} disabled={busy || !!editing} onChange={event => { if (!allowLeave()) return; setSite(event.target.value); setCamera(''); setRecentCamera(undefined) }}>
+          {plants.map(plant => <option key={plant.id} value={plant.id}>{plant.name} ({plant.city})</option>)}
         </select></label>
-        <label>Camera<select value={camera?.id ?? ''} disabled={busy || !!editing} onChange={event => setCamera(event.target.value)}>
+        <label>Camera<select value={camera?.id ?? ''} disabled={busy || !!editing} onChange={event => { if (allowLeave()) setCamera(event.target.value) }}>
           <option value="">Choose a camera</option>
           {options.map(item => <option key={item.id} value={item.id}>{item.id} · {item.name}</option>)}
         </select></label>
       </div>
       {!editing && <div className="atlas-cart-actions">
-        <button type="button" className="atlas-modal-close-btn" disabled={busy || !inventory} onClick={() => setEditing('new')}>Add camera</button>
-        {camera && <button type="button" className="atlas-modal-close-btn" disabled={busy} onClick={() => setEditing('edit')}>Edit camera</button>}
+        <button type="button" className="atlas-modal-close-btn" disabled={busy || !inventory} onClick={() => { if (allowLeave()) setEditing('new') }}>Add camera</button>
+        {camera && <button type="button" className="atlas-modal-close-btn" disabled={busy} onClick={() => { if (allowLeave()) setEditing('edit') }}>Edit camera</button>}
       </div>}
       {editing ? <CameraEditor
         key={`${siteId}:${editing}:${cameraId}`}
         siteId={siteId}
         existing={editing === 'edit' ? camera : undefined}
+        onDirtyChange={setDirty}
         onBusyChange={setBusy}
         onCancel={() => setEditing(null)}
         onSaved={item => {
@@ -80,18 +85,20 @@ export function ConfigurationCart({ plants, inventories, definitions, initialSit
         saved={saved}
         definitions={definitions}
         initialModelId={initialModelId}
+        onDirtyChange={setDirty}
         onBusyChange={setBusy}
         onSaved={() => onSaved(siteId, camera.id, `Model assignments saved for ${camera.name}.`)}
-      /> : <p className="atlas-config-hint">{inventory ? 'Choose an existing camera or add one to this plant.' : 'Loading camera inventory…'}</p>}
+      /> : <p className="atlas-config-hint">{inventory ? 'No camera selected' : 'Loading camera inventory…'}</p>}
     </div>
   </dialog>
 }
 
-function ModelBundle({ camera, saved, definitions, initialModelId, onBusyChange, onSaved }: {
+function ModelBundle({ camera, saved, definitions, initialModelId, onBusyChange, onDirtyChange, onSaved }: {
   camera: Camera
   saved: CameraAssignment[]
   definitions: ModelDefinition[]
   initialModelId?: string
+  onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
   onSaved: () => void
 }) {
@@ -107,6 +114,7 @@ function ModelBundle({ camera, saved, definitions, initialModelId, onBusyChange,
   const initialIds = new Set(baseline.map(item => modelIdOf(siteId, item.instanceId)))
   const externalChange = JSON.stringify(baseline) !== JSON.stringify(saved)
   const dirty = selected.size !== initialIds.size || [...selected].some(id => !initialIds.has(id))
+  useEffect(() => { onDirtyChange(dirty); return () => onDirtyChange(false) }, [dirty, onDirtyChange])
   const normalize = (value: string) => value.toLowerCase().replace(/[_-]/g, ' ')
   const query = normalize(search).trim().split(/\s+/).filter(Boolean)
   const catalog = definitions.filter(model => {
@@ -161,7 +169,7 @@ function ModelBundle({ camera, saved, definitions, initialModelId, onBusyChange,
   }
 
   return <section className="atlas-config-step">
-    <div className="atlas-cart-heading"><h3>Assigned models</h3><span>{selected.size} selected</span></div>
+    <div className="atlas-cart-heading"><h3>Model selection</h3><span>{selected.size} selected</span></div>
     <label className="atlas-cart-search">Search by model or detection class
       <input value={search} onChange={event => setSearch(event.target.value)} placeholder="e.g. helmet, forklift, plate" />
     </label>

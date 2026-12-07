@@ -1,4 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { cameraCompatibility } from '@/domain/camera';
+import { createInstance } from '@/domain/model';
+import { useCameras, useModelDefinitions } from '@/hooks/data';
+import { useSession } from '@/auth/SessionProvider';
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -67,27 +71,107 @@ export function AddModel() {
   />;
 }
 
-export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }: {
+const DRAFT_STORAGE_KEY = "safeact:draft:add-model";
+
+interface AddModelDraft {
+  registeredId?: string;
+  selected?: string[];
+  name?: string;
+  version?: string;
+  kind?: InferenceKindId | "";
+  status?: ModelStatus | "";
+  licence?: Licence | "";
+  arch?: string;
+  note?: string;
+  mainModuleId?: string;
+  weights?: string;
+  onnx?: string;
+  engine?: string;
+  host?: string;
+  classes?: ClassDef[];
+}
+
+function readDraft(key: string): AddModelDraft {
+  try {
+    const raw = window.sessionStorage?.getItem(key);
+    return raw ? (JSON.parse(raw) as AddModelDraft) : {};
+  } catch {
+    return {};
+  }
+}
+
+function clearDraft(key: string) {
+  try {
+    window.sessionStorage?.removeItem(key);
+  } catch {
+    // ignore storage restriction
+  }
+}
+
+export function ModelRegistration({ onDirtyChange, plantId, backLink, onCancel, onSaved, onBusyChange }: {
+  onDirtyChange?: (value: boolean) => void;
+  plantId?: string;
   backLink?: ReactNode;
   onCancel: () => void;
   onSaved: (model: ModelDefinition) => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
-  const [name, setName] = useState("");
-  const [version, setVersion] = useState("");
-  const [kind, setKind] = useState<InferenceKindId | "">("");
-  const [status, setStatus] = useState<ModelStatus | "">("");
-  const [licence, setLicence] = useState<Licence | "">("");
-  const [arch, setArch] = useState("");
-  const [note, setNote] = useState("");
-  const [mainModuleId, setMainModuleId] = useState<string | undefined>(undefined);
-  const [weights, setWeights] = useState("");
-  const [onnx, setOnnx] = useState("");
-  const [engine, setEngine] = useState("");
-  const [host, setHost] = useState("");
-  const [classes, setClasses] = useState<ClassDef[]>([]);
+  const { siteId: routeSite } = useParams();
+  const { session } = useSession();
+  const siteId = plantId ?? routeSite ?? session!.homePlantId;
+  const key = `${DRAFT_STORAGE_KEY}:${session!.userId}:${siteId}`;
+  const cameras = useCameras(siteId);
+  const catalog = useModelDefinitions();
+  const [initialDraft] = useState<AddModelDraft>(() => readDraft(key));
+  const [name, setName] = useState(initialDraft.name ?? "");
+  const [version, setVersion] = useState(initialDraft.version ?? "");
+  const [kind, setKind] = useState<InferenceKindId | "">(initialDraft.kind ?? "");
+  const [status, setStatus] = useState<ModelStatus | "">(initialDraft.status ?? "");
+  const [licence, setLicence] = useState<Licence | "">(initialDraft.licence ?? "");
+  const [arch, setArch] = useState(initialDraft.arch ?? "");
+  const [note, setNote] = useState(initialDraft.note ?? "");
+  const [mainModuleId, setMainModuleId] = useState<string | undefined>(initialDraft.mainModuleId);
+  const [weights, setWeights] = useState(initialDraft.weights ?? "");
+  const [onnx, setOnnx] = useState(initialDraft.onnx ?? "");
+  const [engine, setEngine] = useState(initialDraft.engine ?? "");
+  const [host, setHost] = useState(initialDraft.host ?? "");
+  const [classes, setClasses] = useState<ClassDef[]>(Array.isArray(initialDraft.classes) ? initialDraft.classes : []);
+  const [registeredId, setRegisteredId] = useState(initialDraft.registeredId);
+  const registered = catalog.data?.find(model => model.id === registeredId);
+  const [selected, setSelected] = useState<string[]>(initialDraft.selected ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const dirty = Boolean(
+    mainModuleId || name.trim() || version.trim() || kind || status || licence || arch.trim() || note.trim()
+      || weights.trim() || onnx.trim() || engine.trim() || host.trim() || classes.length > 0,
+  );
+
+  useEffect(() => { onDirtyChange?.(dirty); return () => onDirtyChange?.(false) }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
+    try {
+      if (!dirty) {
+        window.sessionStorage?.removeItem(key);
+        return;
+      }
+      window.sessionStorage?.setItem(key, JSON.stringify({
+        registeredId, selected, name, version, kind, status, licence, arch, note, mainModuleId, weights, onnx, engine, host, classes,
+      }));
+    } catch {
+      // ignore storage restriction
+    }
+  }, [key, registeredId, selected, dirty, name, version, kind, status, licence, arch, note, mainModuleId, weights, onnx, engine, host, classes]);
+
+  useEffect(() => {
+    if (!dirty || busy) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty, busy]);
 
   const modelId = modelSlug(name);
   const needsClasses =
@@ -124,6 +208,7 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
   } : undefined;
 
   const errors = definition ? validateDefinition(definition) : [];
+  if (!mainModuleId) errors.push("Choose a category.");
   if (!kind) errors.push("Choose an inference runtime kind.");
   if (!status) errors.push("Choose an operational status.");
   if (!licence) errors.push("Choose a commercial licence.");
@@ -147,8 +232,9 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
       const saved = await services.models.saveDefinition(definition, {
         createOnly: true,
       });
+      setRegisteredId(saved.id);
       notify("success", `Model ${saved.name} registered in this browser.`);
-      onSaved(saved);
+
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Could not register this model.",
@@ -159,6 +245,56 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
     }
   };
 
+  const cancel = () => {
+    if (dirty && !window.confirm("Discard registration changes?")) return;
+    clearDraft(key);
+    onCancel();
+  };
+
+  const finish = async () => {
+    if (!registered || busy) return;
+    setBusy(true);
+    onBusyChange?.(true);
+    setError("");
+    try {
+      if (selected.length) {
+        const instances = await services.models.listInstances(siteId);
+        const instance = instances.find(item => item.modelId === registered.id)
+          ?? await services.models.saveInstance({ ...createInstance(registered, siteId), enabled: true });
+        await services.cameras.saveAssignmentsBatch(siteId, selected.map(cameraId => ({
+          cameraId, instanceId: instance.id, moduleId: registered.moduleIds[0],
+          enabledClasses: registered.classes.filter(item => item.enabled).map(item => item.id),
+          thresholdOverrides: {},
+        })));
+      }
+      clearDraft(key);
+      onSaved(registered);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save camera assignments.");
+    } finally {
+      setBusy(false);
+      onBusyChange?.(false);
+    }
+  };
+
+  if (registeredId) {
+    const eligible = registered ? cameras.data?.filter(camera => cameraCompatibility(camera, registered).ok) ?? [] : [];
+    return <section className="ppe-workspace"><h1>3 · Select cameras</h1>
+      <h2>{registered?.name}</h2>
+      <fieldset disabled={busy}><legend>Configured cameras</legend>
+        {eligible.map(camera => <label key={camera.id} className="ppe-check-item">
+          <input type="checkbox" checked={selected.includes(camera.id)} onChange={event =>
+            setSelected(current => event.target.checked ? [...current, camera.id] : current.filter(id => id !== camera.id))} />
+          {camera.name} ({camera.id})
+        </label>)}
+        {!eligible.length && <p role="status">{cameras.loading || catalog.loading ? "Loading cameras…" : "No eligible cameras"}</p>}
+      </fieldset>
+      {(error || cameras.error || catalog.error) && <p role="alert">{error || cameras.error || catalog.error}</p>}
+      <button type="button" disabled={busy || !registered} onClick={() => void finish()}>
+        {selected.length ? "Save camera assignments" : "Finish without cameras"}
+      </button>
+    </section>;
+  }
   return (
     <div className="ppe-workspace">
       {backLink && <div className="md-back-row">{backLink}</div>}
@@ -168,19 +304,16 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
           <div className="ppe-title-row">
             <h1>Register new model</h1>
           </div>
-          <p className="ppe-muted" style={{ margin: "4px 0 0", fontSize: 12.5 }}>
-            Add an AI model or rule to the fleet catalog with its architecture, licence,
-            artefacts, and class vocabulary.
-          </p>
+
         </div>
 
         <div className="ppe-heading-actions">
           <InfoTooltip
             title="Register Model"
-            description="Registers the model metadata and class schema into the registry. Camera assignment and plant configuration continue to live inside Control Room."
+            description="Choose a category, register the sub-model, then select configured cameras."
             align="end"
           />
-          <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>Cancel</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={cancel}>Cancel</button>
           <button
             type="button"
             className="btn"
@@ -192,6 +325,14 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
         </div>
       </header>
 
+      <label className="md-field">1 · Category
+        <select value={mainModuleId ?? ""} onChange={event => setMainModuleId(event.target.value)}>
+          <option value="">Choose category</option>
+          {RESOLVED_MODULES.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </select>
+      </label>
+      {mainModuleId && <>
+      <h2>2 · Sub-model details</h2>
       <div className="ppe-metrics" aria-label="New model summary preview">
         <article className={`ppe-metric ${licence ? (shippable && status !== "absent" ? "accent" : "warn") : ""}`}>
           <div>
@@ -201,16 +342,12 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
           <strong>
             {licence === "unknown" ? "Unlicensed" : licence.toUpperCase()}
           </strong>
-          <small>
-            {licence && (shippable
-              ? "Commercial-safe for production shipping"
-              : "Blocked or non-commercial licence")}
-          </small>
+          {licence && <InfoTooltip title="Licence preview" description={shippable ? "Commercial use is permitted." : "Commercial use is restricted."} />}
         </article>
 
         <article className="ppe-metric">
           <div>
-            <span>Generated ID slug</span>
+            <span>Model ID</span>
             <Cpu />
           </div>
           <strong className="ppe-mono" style={{ fontSize: 17 }}>
@@ -225,12 +362,12 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
             <Cpu />
           </div>
           <strong>{estCost !== null ? `${estCost.toFixed(2)}%` : ""}</strong>
-          <small>{estCost !== null && "Baseline per camera-frame at 1 fps"}</small>
+          {estCost !== null && <InfoTooltip title="Estimated GPU cost" description="Baseline per camera-frame at 1 fps." />}
         </article>
 
         <article className="ppe-metric">
           <div>
-            <span>Classes &amp; modules</span>
+            <span>Classes and category</span>
             <Plus />
           </div>
           <strong>
@@ -238,8 +375,8 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
           </strong>
           <small>
             {mainModuleId
-              ? `Module: ${RESOLVED_MODULES.find((m) => m.id === mainModuleId)?.name ?? mainModuleId}`
-              : mainModuleId === "" ? "Standalone (no main module)" : ""}
+              ? `Category: ${RESOLVED_MODULES.find((m) => m.id === mainModuleId)?.name ?? mainModuleId}`
+              : ""}
           </small>
         </article>
       </div>
@@ -334,40 +471,6 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
                 onChange={(e) => setNote(e.target.value)}
               />
             </label>
-
-            <div className="md-field">
-              <span>Main module (one sub-model belongs to one module only)</span>
-              <div className="md-modules-grid" role="radiogroup" aria-label="Main module">
-                {RESOLVED_MODULES.map((mod) => {
-                  const checked = mainModuleId === mod.id;
-                  return (
-                    <label
-                      key={mod.id}
-                      className={`ppe-check-item ${checked ? "is-checked" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="mainModuleId"
-                        checked={checked}
-                        onChange={() => setMainModuleId(mod.id)}
-                      />
-                      <span>{mod.name}</span>
-                    </label>
-                  );
-                })}
-                <label
-                  className={`ppe-check-item ${mainModuleId === "" ? "is-checked" : ""}`}
-                >
-                  <input
-                    type="radio"
-                    name="mainModuleId"
-                    checked={mainModuleId === ""}
-                    onChange={() => setMainModuleId("")}
-                  />
-                  <span>Standalone (no module)</span>
-                </label>
-              </div>
-            </div>
 
             <div className="md-edit-2col">
               <label className="md-field">
@@ -507,12 +610,12 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
                 </p>
               )}
               {(name || kind || status || licence) && errors.length > 0 && (
-                <p className="ppe-muted" style={{ fontSize: 12, margin: 0 }}>
+                <p role="alert" className="ppe-error" style={{ fontSize: 12, margin: 0 }}>
                   {errors[0]}
                 </p>
               )}
               <div className="ppe-policy-save" style={{ padding: "8px 0 0" }}>
-                <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>Cancel</button>
+                <button type="button" className="btn ghost" disabled={busy} onClick={cancel}>Cancel</button>
                 <button
                   type="button"
                   className="btn"
@@ -526,6 +629,7 @@ export function ModelRegistration({ backLink, onCancel, onSaved, onBusyChange }:
           </Panel>
         </div>
       </div>
+      </>}
     </div>
   );
 }

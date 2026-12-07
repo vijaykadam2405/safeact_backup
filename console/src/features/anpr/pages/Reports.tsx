@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigate } from '@/features/anpr/navigation';
 import { useSession } from '@/auth/SessionProvider';
 import { exportCsv } from '../export';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
@@ -51,10 +51,29 @@ function StatTile({ icon, label, value, sub, accent }: { icon: React.ReactNode; 
 }
 
 export default function Reports() {
-  const { siteId = '' } = useParams();
+  const { siteId = '', '*': rawPeriod = '' } = useParams();
   const { isAdmin } = useSession();
-  const location = useLocation();
-  const [period, setPeriod] = useState<Period>(location.pathname.endsWith('/yearly') ? 'yearly' : location.pathname.endsWith('/monthly') ? 'monthly' : 'daily');
+  const navigate = useNavigate();
+  const segment = rawPeriod.replace(/^\/+|\/+$/g, '').toLowerCase();
+  const knownPeriod = segment === '' || segment === 'daily' || segment === 'monthly' || segment === 'yearly';
+  if (!knownPeriod) {
+    return (
+      <div className="p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-6">
+          <h2 className="text-[18px] font-display font-bold text-slate-900">Report view not found</h2>
+          <p className="text-[12px] text-slate-500 mt-1">Unknown report period “{segment}”.</p>
+          <button
+            type="button"
+            onClick={() => navigate('/reports/daily')}
+            className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white text-[12px] font-semibold"
+          >
+            Return to Daily Summary
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const period: Period = segment === 'yearly' ? 'yearly' : segment === 'monthly' ? 'monthly' : 'daily';
 
   const data = period === 'daily' ? DAILY_DATA : period === 'monthly' ? MONTHLY_DATA : YEARLY_DATA;
   const totalEntries = data.reduce((s, d) => s + d.entries, 0);
@@ -65,29 +84,29 @@ export default function Reports() {
   const labels: Record<Period, string> = { daily: 'Daily', monthly: 'Monthly', yearly: 'Yearly' };
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 sm:p-6 space-y-5 min-w-0">
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-[22px] font-display font-bold text-slate-900">Reports</h2>
           <p className="text-[12px] text-slate-500 mt-0.5">Vehicle movement and gate activity summary</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           {(['daily', 'monthly', 'yearly'] as Period[]).map(p => (
-            <button key={p} onClick={() => setPeriod(p)}
+            <button key={p} type="button" onClick={() => navigate(`/reports/${p}`)}
               className={`px-5 py-2.5 rounded-xl text-[12px] font-semibold transition border ${period === p ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
               {labels[p]} Summary
             </button>
           ))}
-          <button disabled={!isAdmin(siteId)} onClick={() => { if (isAdmin(siteId)) exportCsv(`safeact-${siteId}-anpr-${period}.csv`, [['Period', 'Entries', 'Exits', 'Blocked', 'Trips'], ...data.map(row => [row.label, row.entries, row.exits, row.blocked, 'trips' in row ? Number(row.trips) : row.exits])]) }} className="flex items-center gap-2 px-4 py-2.5 border border-slate-200 rounded-xl text-[12px] font-medium text-slate-600 hover:bg-slate-50 transition">
+          <button type="button" disabled={!isAdmin(siteId)} onClick={() => { if (isAdmin(siteId)) exportCsv(`safeact-${siteId}-anpr-${period}.csv`, [['Period', 'Entries', 'Exits', 'Blocked', 'Trips'], ...data.map(row => [row.label, row.entries, row.exits, row.blocked, 'trips' in row ? Number(row.trips) : row.exits])]) }} className="flex items-center gap-2 px-4 py-2.5 border border-slate-200 rounded-xl text-[12px] font-medium text-slate-600 hover:bg-slate-50 transition disabled:opacity-45">
             <Download size={13} /> Export
           </button>
         </div>
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         <StatTile icon={<LogIn size={15} />}    label="Total Entries"          value={totalEntries} sub={`${labels[period]} period`} />
         <StatTile icon={<LogOut size={15} />}   label="Total Exits"            value={totalExits}   sub={`${labels[period]} period`} />
         <StatTile icon={<Truck size={15} />}    label="Completed Trips"        value={totalTrips}   sub="Successfully closed" />

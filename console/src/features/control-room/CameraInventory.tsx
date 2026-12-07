@@ -1,7 +1,7 @@
 import { notify, reportFailure } from '@/lib/notifications'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { Play, Plus, Radar, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Play, Plus, Radar, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { services } from '@/services'
 import {
@@ -17,7 +17,6 @@ import { useAssignments, useCameras, useModelDefinitions, useModelInstances } fr
 import { RESOLVED_MODULES } from '@/registry'
 import { Panel, Tag } from '@/components/primitives'
 import { EmptyState } from '@/components/KpiTile'
-import { CameraEditor } from './CameraForm'
 import { BulkOnboardingModal } from './BulkOnboardingModal'
 import { loadProfiles, retryFailedCameras, startProvisioningJob } from './provisioningEngine'
 
@@ -45,7 +44,7 @@ export function CameraInventory({
 }) {
   const { siteId = '' } = useParams()
   const { state } = useLocation()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const { isAdmin } = useSession()
   const admin = isAdmin(siteId)
   const cameras = useCameras(siteId)
@@ -62,31 +61,17 @@ export function CameraInventory({
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [bulkProfileId, setBulkProfileId] = useState('')
   const [bulkOpen, setBulkOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<'new' | Camera | null>(null)
-  const [busy, setBusy] = useState(false)
-  const dialogRef = useRef<HTMLDialogElement>(null)
-
+  const navigate = useNavigate()
   const editParam = params.get('edit')
   useEffect(() => {
     if (!editParam || !cameras.data) return
     const target = cameras.data.find(c => c.id === editParam)
     if (target) {
-      setEditorMode(target)
-      const next = new URLSearchParams(params)
-      next.delete('edit')
-      setParams(next, { replace: true, state })
+      navigate(`/site/${siteId}/live/camera/${encodeURIComponent(target.id)}`, { replace: true, state })
     }
-  }, [editParam, cameras.data, params, setParams, state])
+  }, [editParam, cameras.data, navigate, siteId, state])
 
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (editorMode) {
-      if (!dialog.open) dialog.showModal?.()
-    } else if (dialog.open) {
-      dialog.close()
-    }
-  }, [editorMode])
+
 
   const list = cameras.data ?? []
   const profiles = useMemo(() => loadProfiles(siteId), [siteId])
@@ -147,63 +132,115 @@ export function CameraInventory({
   }
 
   const batchSetStatus = async (next: CameraStatus) => {
-    const targets = list.filter(c => selectedSet.has(c.id)).map(c => ({ ...c, status: next }))
+    const targets = list.filter(c => selectedSet.has(c.id))
     if (!targets.length) return
-    await services.cameras.saveBatch(siteId, targets)
-    notify('success', `${targets.length} camera(s) set to ${next}.`)
-    cameras.reload()
-    setSelectedIds([])
+    if (next === 'disabled' && !window.confirm(`Disable ${targets.length} selected cameras and stop their detections?`)) return
+    try {
+      const enabled = next === 'online'
+      if (services.cameras.setLifecycle) {
+        await services.cameras.setLifecycle(siteId, targets.map(c => c.id), enabled)
+      } else {
+        await services.cameras.saveBatch(siteId, targets.map(c => ({
+          ...c,
+          status: next,
+          lifecycleState: enabled ? 'active' : 'queued',
+        })))
+      }
+      notify('success', `${targets.length} camera(s) ${enabled ? 'enabled' : 'disabled'}.`)
+      cameras.reload()
+      setSelectedIds([])
+    } catch (reason) {
+      notify('error', reason instanceof Error ? reason.message : 'Unable to update camera status.')
+    }
   }
 
   const batchProvisionSelected = async () => {
     const targets = list.filter(c => selectedSet.has(c.id))
     if (!targets.length) return
-    await startProvisioningJob(siteId, targets)
-    notify('success', `Provisioning started for ${targets.length} camera(s).`)
-    setSelectedIds([])
+    try {
+      await startProvisioningJob(siteId, targets)
+      notify('success', `Provisioning started for ${targets.length} camera(s).`)
+      setSelectedIds([])
+    } catch (reason) {
+      notify('error', reason instanceof Error ? reason.message : 'Unable to start provisioning job.')
+    }
   }
 
   const batchApplyProfile = async () => {
     const profile = profiles.find(p => p.id === bulkProfileId)
     if (!profile || !definitions.data || selectedIds.length === 0) return
-    const instSet = new Set((instances.data ?? []).map(i => i.modelId))
-    for (const mod of profile.modules) {
-      for (const mId of mod.modelIds) {
-        const def = definitions.data.find(d => d.id === mId)
-        if (def && !instSet.has(def.id)) {
-          await services.models.saveInstance({ ...createInstance(def, siteId), enabled: true })
-          instSet.add(def.id)
+    try {
+      const selectedCameras = list.filter(c => selectedSet.has(c.id))
+      const disabledCams = selectedCameras.filter(c => c.status === 'disabled')
+      if (disabledCams.length === selectedCameras.length) {
+        notify('error', 'Selected cameras are disabled. Enable cameras before applying a model profile.')
+        return
+      }
+      const batchAssignments = selectedCameras.flatMap(cam =>
+        buildAssignmentsForProfile(siteId, cam.id, profile, definitions.data!, cam),
+      )
+      if (!batchAssignments.length) {
+        notify('error', `None of the selected cameras meet the compatibility requirements for ${profile.name}.`)
+        return
+      }
+      const instSet = new Set((instances.data ?? []).map(i => i.modelId))
+      for (const mod of profile.modules) {
+        for (const mId of mod.modelIds) {
+          const def = definitions.data.find(d => d.id === mId)
+          if (def && !instSet.has(def.id)) {
+            await services.models.saveInstance({ ...createInstance(def, siteId), enabled: true })
+            instSet.add(def.id)
+          }
         }
       }
+      await services.cameras.saveAssignmentsBatch(siteId, batchAssignments)
+      const skipped = selectedCameras.length - new Set(batchAssignments.map(a => a.cameraId)).size
+      notify(
+        skipped > 0 ? 'warning' : 'success',
+        skipped > 0
+          ? `Applied ${profile.name} (${skipped} incompatible/disabled camera(s) skipped).`
+          : `Applied ${profile.name} to the selected cameras.`,
+      )
+      assignments.reload()
+      instances.reload()
+      setSelectedIds([])
+    } catch (reason) {
+      notify('error', reason instanceof Error ? reason.message : 'Unable to apply profile to selected cameras.')
     }
-    const batchAssignments = selectedIds.flatMap(camId =>
-      buildAssignmentsForProfile(siteId, camId, profile, definitions.data!),
-    )
-    await services.cameras.saveAssignmentsBatch(siteId, batchAssignments)
-    notify('success', `Applied ${profile.name} to the selected cameras.`)
-    assignments.reload()
-    instances.reload()
-    setSelectedIds([])
   }
 
   const setState = async (camera: Camera, next: CameraStatus) => {
-    await services.cameras.save({
-      ...camera,
-      status: next,
-      lifecycleState: next === 'online' ? 'active' : 'queued',
-    })
-    notify('success', `${camera.name} set to ${next}.`)
-    cameras.reload()
+    if (next === 'disabled' && !window.confirm(`Disable ${camera.name} and stop its detections?`)) return
+    try {
+      const enabled = next === 'online'
+      if (services.cameras.setLifecycle) {
+        await services.cameras.setLifecycle(siteId, [camera.id], enabled)
+      } else {
+        await services.cameras.save({
+          ...camera,
+          status: next,
+          lifecycleState: enabled ? 'active' : 'queued',
+        })
+      }
+      notify('success', `${camera.name} ${enabled ? 'enabled' : 'disabled'}.`)
+      cameras.reload()
+    } catch (reason) {
+      notify('error', reason instanceof Error ? reason.message : 'Unable to update camera state.')
+    }
   }
 
   const remove = async (camera: Camera) => {
     if (!window.confirm(`Remove ${camera.name} (${camera.id}) from this plant? Its model assignments will no longer apply.`)) {
       return
     }
-    await services.cameras.remove(siteId, camera.id)
-    notify('success', `${camera.name} removed from this plant.`)
-    cameras.reload()
-    assignments.reload()
+    try {
+      await services.cameras.remove(siteId, camera.id)
+      notify('success', `${camera.name} removed from this plant.`)
+      cameras.reload()
+      assignments.reload()
+    } catch (reason) {
+      notify('error', reason instanceof Error ? reason.message : 'Unable to remove camera.')
+    }
   }
 
   return (
@@ -221,7 +258,7 @@ export function CameraInventory({
             />
           </label>
           <select aria-label="Filter by zone" value={zone} onChange={event => setZone(event.target.value)}>
-            <option value="">All areas</option>
+            <option value="">All zones</option>
             {zones.map(item => <option key={item}>{item}</option>)}
           </select>
           <select aria-label="Filter by status" value={status} onChange={event => setStatus(event.target.value)}>
@@ -245,7 +282,7 @@ export function CameraInventory({
                 <Radar size={15} aria-hidden="true" />
                 <span>Batch Provisioning</span>
               </button>
-              <button type="button" className="btn cr-add-cam-btn" onClick={() => setEditorMode('new')}>
+              <button type="button" className="btn cr-add-cam-btn" onClick={() => navigate(`/site/${siteId}/live/camera/new`)}>
                 <Plus size={15} aria-hidden="true" />
                 <span>Add Camera</span>
               </button>
@@ -292,7 +329,7 @@ export function CameraInventory({
           <EmptyState title={list.length ? 'No matching cameras' : 'No cameras registered'}>
             {list.length
               ? 'Adjust the filters to view other cameras.'
-              : 'Use "Bulk Onboard / Auto-Configure" for CSV/subnet import or click "Add camera".'}
+              : 'Use "Batch provisioning" for CSV/subnet import or click "Add camera".'}
           </EmptyState>
         )}
 
@@ -359,14 +396,14 @@ export function CameraInventory({
                             <Tag kind={STATUS_TAG[camera.status]}>{camera.status}</Tag>
                             {lc !== 'active' && (
                               <small className={`cr-lc-badge lc-${lc}`} title={camera.failureReason}>
-                                {LIFECYCLE_LABELS[lc]}
+                                {camera.setupIncomplete ? 'Configuration incomplete' : LIFECYCLE_LABELS[lc]}
                               </small>
                             )}
                           </div>
                         </td>
                         {admin && (
                           <td className="row-actions">
-                            <button type="button" className="linkbtn" onClick={() => setEditorMode(camera)}>
+                            <button type="button" className="linkbtn" onClick={() => navigate(`/site/${siteId}/live/camera/${encodeURIComponent(camera.id)}`)}>
                               Edit
                             </button>
                             {lc === 'failed' && (
@@ -443,53 +480,6 @@ export function CameraInventory({
         />
       )}
 
-      {editorMode && (
-        <dialog
-          ref={dialogRef}
-          className="cr-editor-dialog"
-          aria-labelledby="cr-editor-title"
-          onClose={() => !busy && setEditorMode(null)}
-          onClick={e => {
-            if (e.target === e.currentTarget && !busy) setEditorMode(null)
-          }}
-        >
-          <div className="cr-editor-shell">
-            <header className="cr-editor-head">
-              <div>
-                <h2 id="cr-editor-title">
-                  {editorMode === 'new' ? 'Register Camera' : `Edit Camera · ${editorMode.id}`}
-                </h2>
-                <p>Configure location assignment, network endpoint, and authentication credentials.</p>
-              </div>
-              <button
-                type="button"
-                className="cr-icon-btn"
-                disabled={busy}
-                onClick={() => setEditorMode(null)}
-                aria-label="Close camera editor"
-              >
-                <X size={16} />
-              </button>
-            </header>
-
-            <div className="cr-editor-body">
-              <CameraEditor
-                key={`${siteId}:${editorMode === 'new' ? 'new' : editorMode.id}`}
-                siteId={siteId}
-                existing={editorMode === 'new' ? undefined : editorMode}
-                onBusyChange={setBusy}
-                onSaved={saved => {
-                  const wasFailed = editorMode !== 'new' && deriveLifecycleState(editorMode) === 'failed'
-                  setEditorMode(null)
-                  cameras.reload()
-                  if (wasFailed) void retryFailedCameras(siteId, [saved.id]).catch(reportFailure)
-                }}
-                onCancel={() => setEditorMode(null)}
-              />
-            </div>
-          </div>
-        </dialog>
-      )}
     </>
   )
 }

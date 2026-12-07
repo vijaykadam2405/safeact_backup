@@ -17,13 +17,14 @@ function Notification({ notice }: { notice: Notice }) {
       <strong>{{ success: 'Success', warning: 'Warning', error: 'Error' }[notice.tone]}</strong>
       <div>{notice.message}</div>
     </div>
-    <button type="button" aria-label="Dismiss notification" onClick={() => dismissNotice(notice.id)}>?</button>
+    <button type="button" aria-label="Dismiss notification" onClick={() => dismissNotice(notice.id)}>×</button>
   </div>
 }
 export function Notifications() {
   const notices = useSyncExternalStore(subscribeNotices, getNotices, getNotices)
   const [host, setHost] = useState<HTMLElement | null>(null)
-  const visible = notices.length > 0
+  const notice = notices.find(item => item.tone === 'error') ?? notices.find(item => item.tone === 'warning') ?? notices[0]
+  const visible = Boolean(notice)
   useLayoutEffect(() => {
     if (!visible) return
     // Native modal dialogs make the rest of the document inert, including its live regions.
@@ -37,5 +38,5 @@ export function Notifications() {
     return () => observer.disconnect()
   }, [visible])
   if (!visible || !host) return null
-  return createPortal(<div className="app-notices">{notices.map(notice => <Notification key={notice.id} notice={notice} />)}</div>, host)
+  return createPortal(<div className="app-notices">{notice && <Notification key={notice.id} notice={notice} />}</div>, host)
 }

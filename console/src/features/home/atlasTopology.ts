@@ -38,9 +38,9 @@ function plantNode(plant: PlantSummary, inventory?: PlantInventory): AtlasNodeDe
   const count = inventory?.cameras.length
   const detail = count !== undefined ? `${count} ${count === 1 ? 'camera' : 'cameras'} · ${modelCount} ${modelCount === 1 ? 'model' : 'models'}` : 'Plant overview'
   return {
-    id: plantNodeId(plant.id), label: plant.city, cluster: 'plants', siteId: plant.id,
-    status: healthColor[plant.status], fileId: plant.state, metric: detail,
-    route: `/site/${plant.id}`, summary: `${plant.name}, ${plant.state}`,
+    id: plantNodeId(plant.id), label: plant.name, cluster: 'plants', siteId: plant.id,
+    status: healthColor[plant.status], fileId: `${plant.city}, ${plant.state}`, metric: detail,
+    route: `/site/${plant.id}`, summary: `${plant.address ? `${plant.address} · ` : ''}${plant.city}, ${plant.state}`,
     metadata: inventory ? [
       { label: 'Plant snapshot', value: plant.status },
       { label: 'Shift', value: plant.shift },
@@ -104,8 +104,15 @@ export function buildAtlasGraph(
   }
   const plant = plants.find(item => item.id === siteId)
   const inventory = plant && inventories[plant.id]
+  const activeCameraIds = new Set(inventory?.cameras.filter(c => c.status !== 'disabled' && c.status !== 'offline').map(c => c.id) ?? [])
+  const defsMap = new Map(definitions.map(d => [d.id, d]))
+  const activeAssignments = (inventory?.assignments ?? []).filter(a => {
+    if (!activeCameraIds.has(a.cameraId)) return false
+    const d = defsMap.get(modelIdOf(plant?.id ?? '', a.instanceId))
+    return !d?.classes.length || a.enabledClasses.length > 0
+  })
   const assignmentsByModule = plant && inventory
-    ? moduleAssignment(inventory.assignments, Object.fromEntries(definitions.map(model => [model.id, model.moduleIds])), plant.id)
+    ? moduleAssignment(activeAssignments, Object.fromEntries(definitions.map(model => [model.id, model.moduleIds])), plant.id)
     : {}
   if (!plant) {
     add(root)
@@ -202,15 +209,39 @@ export function buildAtlasGraph(
     const instance = inventory?.instances.find(item => item.modelId === id)
     const assignments = records.filter(item => modelIdOf(plant.id, item.instanceId) === id)
     const classes = [...new Set(assignments.flatMap(item => item.enabledClasses))]
-    const detectionOn = definition?.classes.length ? classes.length > 0 : undefined
+    const cameraActive = current.status !== 'disabled' && current.status !== 'offline'
+    const instanceActive = instance ? instance.enabled : true
+    const definitionReady = definition ? definition.status !== 'absent' : true
+    const compatible = definition ? cameraCompatibility(current, definition).ok : true
+    const detectionOn = definition?.classes.length
+      ? (cameraActive && instanceActive && definitionReady && compatible && classes.length > 0)
+      : (cameraActive && instanceActive && definitionReady && compatible ? undefined : false)
+    const modelNodeStatus: NodeStatus = !definition
+      ? 'warning'
+      : definition.status === 'absent'
+        ? 'offline'
+        : definition.status === 'deployed' && instanceActive && compatible
+          ? 'active'
+          : 'warning'
+    const readinessLabel = !definition
+      ? 'Missing from catalogue'
+      : definition.status === 'absent'
+        ? 'Unavailable (absent)'
+        : !instanceActive
+          ? 'Disabled at plant'
+          : !compatible
+            ? 'Incompatible stream'
+            : definition.status === 'deployed'
+              ? `${detectionOn ? 'On' : 'Off'} · ${classes.length} ${classes.length === 1 ? 'check' : 'checks'}`
+              : `${definition.status} · ${classes.length} ${classes.length === 1 ? 'check' : 'checks'}`
     const moduleIds = new Set(assignments.flatMap(item => item.moduleId ? [item.moduleId] : definition?.moduleIds ?? []))
     const nodeId = `model:${id}`
     for (const moduleId of moduleIds) modules.set(moduleId, [...modules.get(moduleId) ?? [], nodeId])
     add({
-      id: nodeId, label: definition?.name ?? id, cluster: 'models', status: 'active', fileId: 'Assigned model',
+      id: nodeId, label: definition?.name ?? id, cluster: 'models', status: modelNodeStatus, fileId: 'Assigned model',
       position: { x: -35, y: (index - (modelIds.length - 1) / 2) * 79 },
       siteId: plant.id, cameraId: current.id, modelId: id, detectionOn,
-      metric: detectionOn === undefined ? 'Assigned' : `${detectionOn ? 'On' : 'Off'} · ${classes.length} ${classes.length === 1 ? 'check' : 'checks'}`,
+      metric: detectionOn === undefined ? 'Assigned' : readinessLabel,
       summary: classes.length ? `Enabled classes: ${classes.map(classId => definition?.classes.find(item => item.id === classId)?.label ?? classId).join(', ')}.` : 'No detection classes are enabled for this assignment.',
       route: definition ? `${scope}/registry/models/${encodeURIComponent(id)}` : undefined, kpis: [],
       metadata: definition ? [

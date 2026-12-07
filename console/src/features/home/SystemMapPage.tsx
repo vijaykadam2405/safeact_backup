@@ -950,6 +950,28 @@ export function SystemMapPage() {
     )
   }, [searchQuery, nodes])
 
+  const catalogSearchMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    const defs = topology.data?.definitions ?? []
+    if (!q || !defs.length) return []
+    const existingModelIds = new Set(nodes.map(n => n.modelId).filter(Boolean))
+    const fallbackSite = siteId ?? operatorPlants[0]?.id ?? visiblePlants[0]?.id
+    if (!fallbackSite) return []
+    return defs
+      .filter(model => !existingModelIds.has(model.id))
+      .filter(model => {
+        const hay = `${model.name} ${model.id} ${model.kind} ${model.status} ${model.classes.map(c => c.label).join(' ')}`.toLowerCase()
+        return hay.includes(q)
+      })
+      .map(model => ({
+        id: model.id,
+        label: model.name,
+        metric: `${model.status} · ${model.classes.length} classes`,
+        route: `/site/${fallbackSite}/registry/models/${encodeURIComponent(model.id)}`,
+        status: model.status,
+      }))
+  }, [searchQuery, topology.data?.definitions, nodes, siteId, operatorPlants, visiblePlants])
+
   const selectedNode = graphNodes.get(selectedNodeId ?? '')
   const selectedPlant = visiblePlants.find(plant => selectedNode?.id === plantNodeId(plant.id))
   const selectedCamera = selectedNode?.cluster === 'cameras' ? selectedNode : undefined
@@ -1050,13 +1072,13 @@ export function SystemMapPage() {
           <div className="atlas-brand"><h1>SafeAct <span>// Workflow</span></h1><small>Demo</small></div>
           <nav className="atlas-scope-nav" aria-label="System Map scope">
             <button type="button" onClick={() => openScope()} aria-current={!siteId ? 'location' : undefined}>Fleet</button>
-            {scopedPlant && <><ChevronRight size={13} aria-hidden="true" /><button type="button" onClick={() => openScope(siteId)} aria-current={!scopedCamera ? 'location' : undefined}>{scopedPlant.city}</button></>}
+            {scopedPlant && <><ChevronRight size={13} aria-hidden="true" /><button type="button" onClick={() => openScope(siteId)} aria-current={!scopedCamera ? 'location' : undefined}>{scopedPlant.name}</button></>}
             {scopedCamera && <><ChevronRight size={13} aria-hidden="true" /><span aria-current="location">{scopedCamera.id} · {scopedCamera.name}</span></>}
           </nav>
           <div className="atlas-explorer-controls">
             <label>Plant<select value={siteId ?? ''} onChange={event => openScope(event.target.value || undefined)}>
               <option value="">All accessible plants ({visiblePlants.length})</option>
-              {visiblePlants.map(plant => <option key={plant.id} value={plant.id}>{plant.city}</option>)}
+              {visiblePlants.map(plant => <option key={plant.id} value={plant.id}>{plant.name} ({plant.city})</option>)}
             </select></label>
             {inventory && <label>Camera<select value={scopedCamera?.id ?? ''} onChange={event => openScope(siteId, event.target.value || undefined)}>
               <option value="">All cameras ({inventory.cameras.length})</option>
@@ -1073,14 +1095,18 @@ export function SystemMapPage() {
               {searchQuery && <button type="button" className="atlas-icon-button" aria-label="Clear search" onClick={() => setSearchQuery('')}><X size={15} /></button>}
             </div>
             {!!searchQuery.trim() && <div className="atlas-search-results">
-              {!searchMatches.length && <p className="atlas-empty-text">No nodes match your search.</p>}
-              {searchMatches.slice(0, 12).map(node => <button key={node.id} type="button" className="atlas-list-node" onClick={() => {
+              {!searchMatches.length && !catalogSearchMatches.length && <p className="atlas-empty-text">No nodes match your search.</p>}
+              {searchMatches.slice(0, 10).map(node => <button key={node.id} type="button" className="atlas-list-node" onClick={() => {
                 setSearchQuery('')
                 inspect(node.classId ? `model:${node.modelId}` : node.id)
               }}>
                 <i className="atlas-dot" style={{ background: getNodeColor(node) }} />
                 <span><strong>{node.label}</strong><small>{node.metric}</small></span><ChevronRight size={14} />
               </button>)}
+              {catalogSearchMatches.slice(0, 6).map(item => <Link key={`cat:${item.id}`} className="atlas-list-node" to={item.route} onClick={() => setSearchQuery('')}>
+                <i className="atlas-dot" style={{ background: item.status === 'absent' ? STATUS_COLORS.offline : CLUSTERS.models.color }} />
+                <span><strong>{item.label}</strong><small>Catalogue · {item.metric}</small></span><ChevronRight size={14} />
+              </Link>)}
             </div>}
           </div>
           {!!stories.length && <button type="button" className="atlas-action" aria-pressed={storyActive} onClick={toggleAutoTraceStory}>{storyActive ? 'End tour' : 'Tour'}</button>}
@@ -1129,14 +1155,14 @@ export function SystemMapPage() {
       </nav>
 
       {dashboardOpen && <aside id="atlas-dashboard" className="atlas-dashboard" aria-label="Map dashboard">
-        <div className="atlas-pane-header"><h2>{scopedCamera?.name ?? scopedPlant?.city ?? 'Fleet'} dashboard</h2><button type="button" className="atlas-icon-button" aria-label="Close dashboard" onClick={() => setDashboardOpen(false)}><X size={16} /></button></div>
+        <div className="atlas-pane-header"><h2>{scopedCamera?.name ?? scopedPlant?.name ?? 'Fleet'} dashboard</h2><button type="button" className="atlas-icon-button" aria-label="Close dashboard" onClick={() => setDashboardOpen(false)}><X size={16} /></button></div>
         <div className="atlas-inspector-body">
           <p className="atlas-config-hint">Frontend demo</p>
           <dl className="atlas-metrics" aria-label="Scope summary">
             {metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{metric.value}</dd></div>)}
           </dl>
           {!scopedPlant && <section className="atlas-detail-section"><h4>Plants</h4>
-            {visiblePlants.map(plant => <button type="button" key={plant.id} className="atlas-detail-link" onClick={() => openScope(plant.id)}>{plant.city}<span>{plant.status}</span><ChevronRight size={14} /></button>)}
+            {visiblePlants.map(plant => <button type="button" key={plant.id} className="atlas-detail-link" onClick={() => openScope(plant.id)}>{plant.name}<span>{plant.status}</span><ChevronRight size={14} /></button>)}
           </section>}
           {scopedPlant && <div className="atlas-detail-actions">
             <Link className="atlas-action" state={workspaceLink} to={`/site/${scopedPlant.id}`}>Plant analytics <ArrowRight size={14} /></Link>
@@ -1223,12 +1249,12 @@ export function SystemMapPage() {
         onPlant={plant => {
           setAddTarget(undefined)
           openScope(plant.id)
-          setSaveNotice(`${plant.city} added. Use + to add its first camera.`)
+          setSaveNotice(`${plant.name} (${plant.city}) added. Use + to add its first camera.`)
         }}
         onModel={model => {
           setAddTarget(undefined)
           openScope(undefined, undefined, `fleet-model:${model.id}`)
-          setSaveNotice(`${model.name} registered. Assign it from a camera’s configuration cart.`)
+          setSaveNotice(`${model.name} registered.`)
         }}
         onCart={(kind, model) => {
           const targetSite = addTarget.siteId

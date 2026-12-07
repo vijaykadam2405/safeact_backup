@@ -1,0 +1,47 @@
+{
+ "Driver profile actions and missing ID": {
+  "Edit Profile": {
+   "sameContent": true,
+   "sameURL": true,
+   "dialogs": [],
+   "modal": 0
+  },
+  "Revoke Gate Access": {
+   "sameContent": true,
+   "sameURL": true,
+   "dialogs": [],
+   "modal": 0
+  },
+  "headings": [
+   "Rajesh Kumar"
+  ]
+ },
+ "Vehicle profile actions and missing ID": {
+  "Edit Vehicle": {
+   "sameContent": true,
+   "sameURL": true,
+   "dialogs": [],
+   "modal": 0
+  },
+  "View Full Transaction": {
+   "sameContent": true,
+   "sameURL": true,
+   "dialogs": [],
+   "modal": 0
+  },
+  "Report Incident": {
+   "sameContent": true,
+   "sameURL": true,
+   "dialogs": [],
+   "modal": 0
+  },
+  "headings": [
+   "qa missing record"
+  ]
+ },
+ "Driver activity timestamp": "Yesterday 14:15 PM",
+ "Inbound tare field and review navigation": [
+  true,
+  "http://127.0.0.1:5187/site/chakan/module/access/inbound/review"
+ ]
+}
