@@ -10,6 +10,7 @@ import {
   List,
   PackageCheck,
   PackageX,
+  Plus,
   Search,
   Server,
   ShieldCheck,
@@ -320,6 +321,11 @@ export function ModelRegistry() {
           <button type="button" className="btn ghost" onClick={exportRegistryCsv}>
             <ArrowDownToLine size={15} /> Export CSV
           </button>
+          {canManage && (
+            <Link className="btn primary" to="new">
+              <Plus size={15} aria-hidden="true" /> Add model
+            </Link>
+          )}
         </div>
       </header>
 

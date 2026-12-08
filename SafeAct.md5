@@ -1579,7 +1579,7 @@ ff8794779a4d88622693bd9f5edc9617 *console/src/features/metrology/MetrologyWorksp
 39bdb589922e0c352930e81b62b8dcd4 *console/src/features/metrology/metrology.css
 8363e0561946edeeb82d5332d5281c1a *console/src/features/model-registry/AddModel.tsx
 5e016d35073fc62ba49e2b728e24aa0d *console/src/features/model-registry/ModelDetail.tsx
-f1bd03b85e59cf2732ecc9a5b027961e *console/src/features/model-registry/ModelRegistry.tsx
+b914e4433d70d5c01e198e98ce369628 *console/src/features/model-registry/ModelRegistry.tsx
 22e07f8c50dbeaf7ba2cf2bf187d48a8 *console/src/features/model-registry/registry.css
 55c4eb6c88152206c4112725eceb705d *console/src/features/modules/ModuleView.tsx
 d90a40f94d9e69bce1c805b1d7b2c848 *console/src/features/modules/OperationsWorkspace.tsx
