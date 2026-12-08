@@ -112,7 +112,7 @@ export function ModuleRail() {
             <div className="rail-head">Operations & Access</div>
             <RailLink to={`${base}/review`} glyph={Compass} label="Discovery review" />
             <RailLink to={`${base}/registry`} glyph={Cpu} label="Model registry" />
-            <RailLink to={`${base}/access`} glyph={Users} label="Shared access" />
+            <RailLink to={`${base}/access`} glyph={Users} label="Shared and User Management" />
           </div>
 
           <div className="rail-foot">

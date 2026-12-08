@@ -1170,7 +1170,7 @@ export function SystemMapPage() {
           </section>}
           {scopedPlant && <div className="atlas-detail-actions">
             <Link className="atlas-action" state={workspaceLink} to={`/site/${scopedPlant.id}`}>Plant analytics <ArrowRight size={14} /></Link>
-            {canView(scopedPlant.id, 'access.manage') && <Link className="atlas-action" state={workspaceLink} to={`/site/${scopedPlant.id}/access`}>Shared access</Link>}
+            {canView(scopedPlant.id, 'access.manage') && <Link className="atlas-action" state={workspaceLink} to={`/site/${scopedPlant.id}/access`}>Shared and User Management</Link>}
             {canView(scopedPlant.id, 'anpr.analytics.view') && <Link className="atlas-action" state={workspaceLink} to={`/site/${scopedPlant.id}/module/access`}>Access &amp; ANPR</Link>}
           </div>}
         </div>

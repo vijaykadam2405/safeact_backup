@@ -27,7 +27,7 @@ const WORKSPACES: { id: string; name: string; path: string; permission: Permissi
   { id: 'evidence', name: 'Evidence Room', path: '/evidence', permission: 'evidence.view', summary: 'Detection evidence and review verdicts for this plant.' },
   { id: 'discovery', name: 'Discovery Review', path: '/review', permission: 'discovery.review', summary: 'Review and export detection annotations.' },
   { id: 'registry', name: 'Model Registry', path: '/registry', permission: 'registry.view', summary: 'Registered models, model status and inference types.' },
-  { id: 'sharing', name: 'Shared Access', path: '/access', permission: 'access.manage', summary: 'Manage access to plant analytics and reports.' },
+  { id: 'sharing', name: 'Shared and User Management', path: '/access', permission: 'access.manage', summary: 'Manage access to plant analytics and reports.' },
   { id: 'reports', name: 'ANPR Reports', path: '/module/access/reports', permission: 'reports.view', summary: 'Vehicle gate activity reports.' },
 ]
 

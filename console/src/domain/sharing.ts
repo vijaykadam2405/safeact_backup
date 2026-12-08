@@ -26,6 +26,7 @@ export interface SharePolicy {
   cameraIds?: string[]
   moduleIds?: string[]
   expiresAt?: string
+  reason?: string
   status: 'pending' | 'active' | 'revoked' | 'expired' | 'denied'
   requestedBy: string
   decidedBy?: string

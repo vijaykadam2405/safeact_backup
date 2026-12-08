@@ -105,7 +105,7 @@ export function AppRoutes() {
     <Route path="/site/:siteId/evidence" element={<PlantShell tail="Evidence" wide><RequireAccess permission="evidence.view"><EvidenceLibrary /></RequireAccess></PlantShell>} />
     <Route path="/site/:siteId/review" element={<PlantShell tail="Discovery review" wide><RequireAccess permission="discovery.review"><DiscoveryRoute /></RequireAccess></PlantShell>} />
     <Route path="/site/:siteId/registry" element={<PlantShell tail="Model registry" wide><RequireAccess permission="registry.view"><ModelRegistry /></RequireAccess></PlantShell>} />
-    <Route path="/site/:siteId/access" element={<PlantShell tail="Shared access" wide><RequireAccess permission="access.manage"><SharedAccess /></RequireAccess></PlantShell>} />
+    <Route path="/site/:siteId/access" element={<PlantShell tail="Shared and User Management" wide><RequireAccess permission="access.manage"><SharedAccess /></RequireAccess></PlantShell>} />
     <Route path="/site/:siteId/module/access/*" element={<PlantShell tail="Access & ANPR" wide><AnprRoute /></PlantShell>} />
     <Route path="/site/:siteId/module/ppe/*" element={<PlantShell tail="PPE & Personnel" wide><RequireAccess permission="operations.manage"><Suspense fallback={<p role="status">Loading PPE &amp; Personnel…</p>}><PpeWorkspace /></Suspense></RequireAccess></PlantShell>} />
     <Route path="/site/:siteId/module/vehicles/*" element={<PlantShell tail="Industrial Vehicles" wide><RequireAccess permission="operations.manage"><Suspense fallback={<p role="status">Loading Industrial Vehicles…</p>}><VehiclesWorkspace /></Suspense></RequireAccess></PlantShell>} />
