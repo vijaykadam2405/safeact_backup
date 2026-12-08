@@ -1,3 +1,4 @@
+import { workspaceKey } from '@/auth/workspace'
 import { notify } from "@/lib/notifications";
 import { inspectionTabs } from "@/features/modules/navigationTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +19,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  EyeOff,
   HardHat,
   LayoutGrid,
   List,
@@ -166,7 +166,7 @@ export function PpeWorkspace() {
 
   const canViewEvidence = can(siteId, "evidence.view");
 
-  const storageKey = `safeact:ppe-dashboard:v1:${siteId}`;
+  const storageKey = workspaceKey(`safeact:ppe-dashboard:v1:${siteId}`);
   const [local, setLocal] = useState<LocalState>(() =>
     readLocalState(readJson(storageKey, {})),
   );
@@ -210,7 +210,7 @@ export function PpeWorkspace() {
     "dashboard";
   const slug =
     rawSlug === "configuration"
-      ? "coverage"
+      ? "sub-models"
       : rawSlug === "overview"
         ? "dashboard"
         : rawSlug;
@@ -575,7 +575,7 @@ export function PpeWorkspace() {
       </nav>
 
       {/* Shared Scope Filters */}
-      {slug !== "coverage" && (
+      {["dashboard", "incidents", "zones"].includes(slug) && (
         <div className="ppe-filters">
           <label>
             Window
@@ -695,17 +695,6 @@ export function PpeWorkspace() {
             />
           </div>
 
-          {!observations.length && (
-            <div className="ppe-notice">
-              <EyeOff size={18} />
-              <span>
-                No active PPE observations in this plant or filter scope. Check
-                camera assignments and model readiness.
-              </span>
-              <Link to={`${base}/coverage`}>Check cameras &amp; models</Link>
-            </div>
-          )}
-
           <div className="ppe-overview-charts">
             <Panel
               title="PPE compliance &amp; violations trend"
@@ -773,7 +762,7 @@ export function PpeWorkspace() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No trend data in scope.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
 
@@ -833,9 +822,7 @@ export function PpeWorkspace() {
                   </dl>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">
-                  No missing PPE items recorded in scope.
-                </p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
           </div>
@@ -987,9 +974,7 @@ export function PpeWorkspace() {
                 ))}
               </div>
             ) : (
-              <p className="ppe-empty-compact">
-                No open violations in this scope.
-              </p>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </>
@@ -1501,17 +1486,19 @@ export function PpeWorkspace() {
       {/* =====================================================================
           5. CAMERAS & MODELS — Model Above + Assigned Cameras + Inline Live View
          ===================================================================== */}
+      {slug === "sub-models" && !loading && !error && (
+        <div className="ppe-configuration">
+          <ModuleView
+            moduleId="ppe"
+            showHeader={false}
+            showAssignedCameras={false}
+            showBuiltInModels={false}
+          />
+        </div>
+      )}
+
       {slug === "coverage" && !loading && !error && (
         <div className="ppe-coverage-stack">
-          <div className="ppe-configuration">
-            <ModuleView
-              moduleId="ppe"
-              showHeader={false}
-              showAssignedCameras={false}
-              showBuiltInModels={false}
-            />
-          </div>
-
           <Panel
             title="Assigned PPE cameras"
             hint={`${ready.length} of ${assignedCoverage.length} operational · select a camera to watch live detections`}
@@ -1619,9 +1606,7 @@ export function PpeWorkspace() {
                 )}
               </div>
             ) : (
-              <p className="ppe-empty">
-                No cameras are assigned to PPE &amp; Personnel in this scope.
-              </p>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </div>

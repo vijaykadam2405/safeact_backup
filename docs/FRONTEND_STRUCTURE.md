@@ -7,7 +7,9 @@
 
 ## Current role rule
 
-There are only two roles: **Admin** and **User**. Admin has full access across
+For API sessions, the frontend reads permissions per site from the backend session. See [the API and environment layout](../console/README.md#environment-and-api-ownership).
+
+In demo mode there are two roles: **Admin** and **User**. Admin has full access across
 every plant, module, page and action. Plant selection scopes the displayed data,
 not Admin authority. User sees only explicitly shared insights. There are no
 separate plant-admin or reviewer roles. Discovery review remains a feature page.

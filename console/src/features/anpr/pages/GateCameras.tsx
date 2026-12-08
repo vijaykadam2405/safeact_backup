@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -59,7 +60,7 @@ function toGateCamera(
     codec: camera.codec.toUpperCase(),
     uptimePct: camera.health.uptime24hPct,
     modules: modules.length ? modules : ['Access & ANPR'],
-    detections: isLive
+    detections: !realWorkspace && isLive
       ? detectionLabels.slice(0, 2).map((label, idx) => ({
           id: `${camera.id}-d-${idx}`,
           label: label.toUpperCase(),
@@ -91,6 +92,9 @@ function GateCameraScene({
   large?: boolean;
 }) {
   const isOffline = cam.status === 'offline' || cam.status === 'disabled';
+  if (realWorkspace) return <div className={`cr-scene ${large ? 'cr-scene-large' : ''}`} aria-label="Camera preview">
+    <div className="cr-raw-overlay"><span>—</span></div>
+  </div>
 
   return (
     <div className={`cr-scene ${large ? 'cr-scene-large' : ''}`}>
@@ -223,7 +227,7 @@ export default function GateCameras() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
             </span>
-            <span className="text-[11px] font-mono font-bold text-red-500 tracking-widest">LIVE MONITORING</span>
+            <span className="text-[11px] font-mono font-bold text-red-500 tracking-widest">{realWorkspace ? 'GATE CAMERAS' : 'LIVE MONITORING'}</span>
           </div>
           <span className="text-slate-300 text-[10px]">|</span>
           <span className="text-[11px] font-mono text-slate-500 tabular-nums">

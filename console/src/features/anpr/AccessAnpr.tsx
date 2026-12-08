@@ -1,3 +1,5 @@
+import { realWorkspace } from '@/auth/workspace'
+import { OperationalGate } from './components/OperationalGate'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession } from '@/auth/SessionProvider'
@@ -32,7 +34,7 @@ const Login = lazy(() => import('./pages/Login'))
 import { AnprProvider } from './state/AnprProvider'
 import '@/styles/anpr-native.css'
 
-function Configuration() {
+function SubModels() {
   return <ModuleView moduleId="access" showAssignedCameras={false} showBuiltInModels={false} />
 }
 
@@ -88,18 +90,18 @@ function AccessAnprContent({ siteId }: { siteId: string }) {
               </RequireAccess>
             }
           />
-          <Route path="inbound/capture" element={operational(<Capture />)} />
-          <Route path="inbound/captured" element={operational(<Capture captured />)} />
-          <Route path="inbound/verify" element={operational(<IdentifyVerify />)} />
-          <Route path="inbound/material" element={operational(<MaterialWeight />)} />
-          <Route path="inbound/review" element={operational(<ReviewConfirm />)} />
-          <Route path="outbound/capture" element={operational(<MatchTransaction />)} />
-          <Route path="outbound/captured" element={operational(<MatchTransaction captured />)} />
-          <Route path="outbound/documents" element={operational(<ExitDriver />)} />
-          <Route path="outbound/weight" element={operational(<WeightComparison />)} />
-          <Route path="outbound/match" element={operational(<ExitReview />)} />
-          <Route path="outbound/review" element={operational(<ExitSuccess />)} />
-          <Route path="outbound/success" element={operational(<ExitSuccess />)} />
+          <Route path="inbound/capture" element={operational(realWorkspace ? <OperationalGate /> : <Capture />)} />
+          <Route path="inbound/captured" element={operational(realWorkspace ? <OperationalGate /> : <Capture captured />)} />
+          <Route path="inbound/verify" element={operational(realWorkspace ? <OperationalGate /> : <IdentifyVerify />)} />
+          <Route path="inbound/material" element={operational(realWorkspace ? <OperationalGate /> : <MaterialWeight />)} />
+          <Route path="inbound/review" element={operational(realWorkspace ? <OperationalGate /> : <ReviewConfirm />)} />
+          <Route path="outbound/capture" element={operational(realWorkspace ? <OperationalGate /> : <MatchTransaction />)} />
+          <Route path="outbound/captured" element={operational(realWorkspace ? <OperationalGate /> : <MatchTransaction captured />)} />
+          <Route path="outbound/documents" element={operational(realWorkspace ? <OperationalGate /> : <ExitDriver />)} />
+          <Route path="outbound/weight" element={operational(realWorkspace ? <OperationalGate /> : <WeightComparison />)} />
+          <Route path="outbound/match" element={operational(realWorkspace ? <OperationalGate /> : <ExitReview />)} />
+          <Route path="outbound/review" element={operational(realWorkspace ? <OperationalGate /> : <ExitSuccess />)} />
+          <Route path="outbound/success" element={operational(realWorkspace ? <OperationalGate /> : <ExitSuccess />)} />
           <Route path="cameras" element={operational(<GateCameras />)} />
           <Route path="vehicles" element={operational(<VehiclesList />)} />
           <Route path="vehicles/new" element={operational(<AddVehicle />)} />
@@ -122,7 +124,8 @@ function AccessAnprContent({ siteId }: { siteId: string }) {
           <Route path="users" element={operational(<Users />)} />
           <Route path="transactions" element={operational(<Transactions />)} />
           <Route path="transaction/:id?" element={operational(<TransactionDetail />)} />
-          <Route path="settings" element={operational(<Configuration />)} />
+          <Route path="sub-models" element={operational(<SubModels />)} />
+          <Route path="settings" element={operational(<SubModels />)} />
           <Route
             path="*"
             element={

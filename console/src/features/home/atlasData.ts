@@ -79,13 +79,13 @@ export interface AtlasStory {
 export const CLUSTERS: Record<ClusterId, ClusterMeta> = {
   core: { id: 'core', label: 'CORE HUB', short: 'CORE', color: '#E2F8FF', code: '00' },
   plants: { id: 'plants', label: 'PLANTS', short: 'PLANTS', color: '#10B981', code: '01' },
-  modules: { id: 'modules', label: 'DETECTION CATEGORIES', short: 'CATEGORIES', color: '#F59E0B', code: '02' },
-  models: { id: 'models', label: 'MODEL REGISTRY', short: 'MODELS', color: '#00E5FF', code: '03' },
+  modules: { id: 'modules', label: 'AI MODELS', short: 'AI MODELS', color: '#F59E0B', code: '02' },
+  models: { id: 'models', label: 'SUB-MODELS', short: 'SUB-MODELS', color: '#00E5FF', code: '03' },
   dashboards: { id: 'dashboards', label: 'WORKSPACES', short: 'WORKSPACES', color: '#A855F7', code: '04' },
-  reports: { id: 'reports', label: 'REPORTS & EVIDENCE', short: 'REPORTS', color: '#FF2A4B', code: '05' },
+  reports: { id: 'reports', label: 'EVIDENCE ROOM', short: 'EVIDENCE', color: '#FF2A4B', code: '05' },
   appliances: { id: 'appliances', label: 'EDGE APPLIANCES', short: 'EDGE', color: '#CBD5E1', code: '06' },
   cameras: { id: 'cameras', label: 'CAMERAS', short: 'CAMERAS', color: '#35B2BB', code: '07' },
-  checks: { id: 'checks', label: 'DETECTION CHECKS', short: 'CHECKS', color: '#10B981', code: '08' },
+  checks: { id: 'checks', label: 'ENABLED DETECTIONS', short: 'DETECTIONS', color: '#10B981', code: '08' },
 }
 
 export const STATUS_COLORS: Record<NodeStatus, string> = {

@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import type { Camera, CameraAssignment } from '@/domain/camera'
 import type { ModelDefinition } from '@/domain/model'
 import { RESOLVED_MODULES } from '@/registry'
@@ -99,7 +100,7 @@ export function buildCameraLivePipeline(
     .filter(m => moduleIds.has(m.id))
     .map(m => ({ id: m.id, name: m.name }))
 
-  if (camera.status === 'offline' || camera.status === 'disabled' || classCandidates.length === 0) {
+  if (realWorkspace || camera.status === 'offline' || camera.status === 'disabled' || classCandidates.length === 0) {
     return {
       camera,
       activeModules,

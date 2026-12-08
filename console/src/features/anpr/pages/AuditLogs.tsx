@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useState } from 'react';
 import { useAnpr } from '../state/AnprProvider';
 import { Search, ChevronDown, Filter, CheckCircle, AlertTriangle, XCircle } from 'lucide-react';
@@ -15,7 +16,7 @@ interface LogEntry {
   details: string;
 }
 
-const ALL_LOGS: LogEntry[] = [
+const ALL_LOGS: LogEntry[] = realWorkspace ? [] : [
   { id: 'LOG-001', datetime: '31 Aug 2026, 11:30 AM', category: 'Inbound',              action: 'Inbound Completed',         ref: 'MH 12 AB 1234 · GT-2026-00481', performedBy: 'Security Guard 01', status: 'Success', details: 'Iron Ore 12T · INB-20260831-0001' },
   { id: 'LOG-002', datetime: '31 Aug 2026, 11:28 AM', category: 'Document Verification', action: 'Documents Verified',        ref: 'RJ 14 CV 0002 · Rajesh Kumar',   performedBy: 'Gate Operator 02',  status: 'Success', details: '6/6 documents valid' },
   { id: 'LOG-003', datetime: '31 Aug 2026, 11:15 AM', category: 'Entry',                action: 'Vehicle Entry Recorded',    ref: 'DL 03 XY 8847',                  performedBy: 'Gate Operator 01',  status: 'Success', details: 'ANPR confidence 96%' },
@@ -87,7 +88,7 @@ export default function AuditLogs() {
           All ({ALL_LOGS.length})
         </button>
         {CATEGORIES.map(c => {
-          const count = ALL_LOGS.filter(l => l.category === c).length;
+          const count = [...recent, ...ALL_LOGS].filter(l => l.category === c).length;
           const active = catFilter === c;
           return (
             <button key={c} onClick={() => setCatFilter(active ? 'All' : c)}

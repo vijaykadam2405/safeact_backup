@@ -16,7 +16,7 @@ Then start the application:
 ```
 
 Open **http://localhost:5000** and keep the terminal open. Press **Ctrl+C** to stop.
-Demo sign-in: `admin` / `admin123`, or `user` / `user123`.
+Use `admindemo@actin.co.in` / `admin123` for the demo, or `user` / `user123` for a demo viewer. For an empty operational workspace, sign in as `admin@actin.co.in`. Choose a local password on first use when the API URL is unset. With an API URL, use the account provisioned on that server.
 
 `setup.cmd` installs the exact dependencies from `console/package-lock.json`,
 generates the ANPR styles, type-checks, and builds the application. `start.cmd`

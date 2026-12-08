@@ -1,3 +1,4 @@
+import { reservedAdminName } from '@/auth/workspace'
 import { readJson, writeJson } from '@/lib/storage'
 import type { Session } from './types'
 
@@ -27,7 +28,7 @@ export function loadExternalUsers(): ExternalUserAccount[] {
 
 export function upsertExternalUser(rawUsername: string, homePlantId = 'external'): ExternalUserAccount | null {
   const username = normalizeUsername(rawUsername)
-  if (!username || username === 'admin') return null
+  if (!username || reservedAdminName(username)) return null
   const display = rawUsername.trim()
   const existing = loadExternalUsers()
   const match = existing.find(item => item.username === username || item.userId === externalUserId(username))

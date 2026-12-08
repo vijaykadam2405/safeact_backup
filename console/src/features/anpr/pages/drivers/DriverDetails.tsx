@@ -1,3 +1,5 @@
+import { RegistryRecord } from '../../components/RegistryRecord'
+import { realWorkspace } from '@/auth/workspace'
 import { useNavigate, useParams } from '@/features/anpr/navigation';
 import { useAnprCollection } from '../../state/AnprProvider';
 import { DRIVERS } from './DriversList';
@@ -17,6 +19,13 @@ export default function DriverDetails() {
   const driver = drivers.find(item => item.id === id || item.name.toLowerCase().replace(/\s+/g, '-') === id) ?? (id ? undefined : drivers[0]);
   const navigate = useNavigate();
 
+  if (realWorkspace) return <RegistryRecord
+    title="Driver information"
+    backLabel="Back to drivers"
+    onBack={() => navigate('/drivers')}
+    fields={{ Name: driver?.name, Contact: driver?.phone, 'Licence number': driver?.dl, 'Licence expiry': driver?.dlExp, Availability: driver?.avail }}
+    sections={['Documents', 'Visit history', 'Assigned vehicle']}
+  />
   if (!driver) return <section><h2>Driver not found</h2><button onClick={() => navigate('/drivers')}>Back to drivers</button></section>;
   const editContact = () => {
     const phone = window.prompt('Primary contact number', driver.phone)?.trim();

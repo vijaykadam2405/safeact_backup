@@ -20,13 +20,50 @@ export interface ModelApi {
   saveInstance(instance: ModelInstance): Promise<ModelInstance>
 }
 
+export interface CameraTestInput extends Partial<Camera> {
+  username?: string
+  password?: string
+  etag?: string
+  idempotencyKey?: string
+}
+
+export interface CameraTestResult {
+  ok: boolean
+  status?: 'succeeded' | 'queued' | 'running' | 'failed' | 'expired'
+  latencyMs?: number
+  message: string
+  cameraId?: string
+  probeId?: string
+  jobId?: string
+  statusUrl?: string
+  expiresAt?: string
+  revision?: number
+  etag?: string
+  agentId?: string
+  requestId?: string
+  width?: number
+  height?: number
+  fps?: number
+  codec?: Camera['codec']
+}
+
+export interface CameraSaveOptions {
+  create?: boolean
+  expected?: Camera
+  setupOnly?: boolean
+  probeId?: string
+  etag?: string
+  idempotencyKey?: string
+}
+
 export interface CameraApi {
   list(siteId: string): Promise<Camera[]>
-  save(camera: Camera, options?: { create?: boolean; expected?: Camera; setupOnly?: boolean }): Promise<Camera>
+  read?(siteId: string, cameraId: string): Promise<Camera>
+  save(camera: Camera, options?: CameraSaveOptions): Promise<Camera>
   saveBatch(siteId: string, cameras: Camera[]): Promise<Camera[]>
   setLifecycle?(siteId: string, cameraIds: string[], enabled: boolean): Promise<Camera[]>
   remove(siteId: string, cameraId: string): Promise<void>
-  testConnection(camera: Partial<Camera>): Promise<{ ok: boolean; latencyMs?: number; message: string }>
+  testConnection(camera: CameraTestInput): Promise<CameraTestResult>
   listAssignments(siteId: string): Promise<CameraAssignment[]>
   saveAssignment(siteId: string, assignment: CameraAssignment): Promise<void>
   saveAssignmentsBatch(siteId: string, assignments: CameraAssignment[]): Promise<void>
@@ -52,7 +89,7 @@ export interface SharingApi {
 
 export interface Services {
   /** Identifies the adapter so screens can label demo data honestly. */
-  source: 'demo' | 'api'
+  source: 'demo' | 'local' | 'api'
   models: ModelApi
   cameras: CameraApi
   analytics: AnalyticsApi

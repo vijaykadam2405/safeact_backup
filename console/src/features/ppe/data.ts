@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import type { Camera, CameraAssignment } from "@/domain/camera";
 import type { ModelDefinition } from "@/domain/model";
 import { SHIPPABLE } from "@/registry";
@@ -266,6 +267,7 @@ export function buildObservations(
   coverage: Coverage[],
   flags: Record<string, boolean>,
 ): Observation[] {
+  if (realWorkspace) return [];
   return coverage
     .filter((c) => c.available)
     .flatMap(({ camera, classes }) =>

@@ -108,7 +108,7 @@ export default function VehiclesList() {
                 <ChevronDown size={11} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>
             ))}
-            <span className="text-[11px] font-mono text-slate-400 pl-1">{filtered.length}/{ALL_VEHICLES.length}</span>
+            <span className="text-[11px] font-mono text-slate-400 pl-1">{filtered.length}/{vehicles.length}</span>
           </div>
         </div>
 
@@ -165,7 +165,7 @@ export default function VehiclesList() {
 
         <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-100 bg-slate-50/60">
           <p className="text-[11px] text-slate-500">
-            Showing <span className="font-semibold text-slate-700">{filtered.length}</span> of <span className="font-semibold text-slate-700">{ALL_VEHICLES.length}</span> registered vehicles
+            Showing <span className="font-semibold text-slate-700">{filtered.length}</span> of <span className="font-semibold text-slate-700">{vehicles.length}</span> registered vehicles
           </p>
           <p className="text-[11px] text-slate-400">Last refreshed 01:46 PM</p>
         </div>

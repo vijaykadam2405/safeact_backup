@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { InfoTooltip } from '@/components/InfoTooltip'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -100,6 +101,7 @@ export function SharedAccess() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (realWorkspace) return
     const resolved = resolveOrRegisterUsername(username, siteId)
     if (!resolved) {
       setError(true)
@@ -272,7 +274,7 @@ export function SharedAccess() {
       {activeTab === 'access' && (
         <div className="sa-tab-panel" role="tabpanel" aria-label="Access control">
           <Panel title="Grant page access" hint="Read-only RBAC policies">
-            <form className="sa-form" onSubmit={event => void submit(event)}>
+            <form className="sa-form" onSubmit={event => void submit(event)}><fieldset disabled={realWorkspace} style={{border: 0, margin: 0, padding: 0}}>{realWorkspace && <p>Grant management requires a connected access service.</p>}
               <div className="sa-row-fields">
                 <label className="sa-field" htmlFor="sa-username-input">
                   <span className="sa-label">Username</span>
@@ -334,7 +336,7 @@ export function SharedAccess() {
                   {message}
                 </p>
               )}
-            </form>
+            </fieldset></form>
           </Panel>
 
           {pending.length > 0 && (

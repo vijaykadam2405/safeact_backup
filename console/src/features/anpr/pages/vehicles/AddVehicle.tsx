@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useState } from 'react';
 import { useAnpr, useAnprCollection } from '../../state/AnprProvider';
 import { ALL_VEHICLES } from './VehiclesList';
@@ -76,7 +77,7 @@ export default function AddVehicle() {
   const canSave = Boolean(plate.trim() && vehType && ownerName.trim() && regNo.trim() && DOCS.filter(doc => doc.required).every(doc => uploads[doc.key] === 'done'));
   function saveVehicle() {
     if (!canSave) return;
-    setVehicles(previous => [{ plate: plate.toUpperCase(), type: vehType, owner: ownerName, transporter, capacity, docStatus: 'Valid', status: 'Exited', txn: 'Not yet visited' }, ...previous]);
+    setVehicles(previous => [{ plate: plate.toUpperCase(), type: vehType, owner: ownerName, transporter, capacity, docStatus: realWorkspace ? 'Unverified' : 'Valid', status: realWorkspace ? 'No visits' : 'Exited', txn: 'Not yet visited' }, ...previous]);
     log('Vehicle registered', plate.toUpperCase());
     setSaved(true);
   }

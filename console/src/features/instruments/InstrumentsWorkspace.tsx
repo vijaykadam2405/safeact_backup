@@ -1,3 +1,4 @@
+import { workspaceKey } from '@/auth/workspace'
 import { notify } from "@/lib/notifications";
 import { inspectionTabs } from "@/features/modules/navigationTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +20,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  EyeOff,
   Gauge,
   LayoutGrid,
   List,
@@ -163,7 +163,7 @@ export function InstrumentsWorkspace() {
   const [params, setParams] = useSearchParams();
   const canViewEvidence = can(siteId, "evidence.view");
 
-  const storageKey = `safeact:instruments-dashboard:v1:${siteId}`;
+  const storageKey = workspaceKey(`safeact:instruments-dashboard:v1:${siteId}`);
   const [local, setLocal] = useState<LocalState>(() =>
     readLocalState(readJson(storageKey, {})),
   );
@@ -203,7 +203,7 @@ export function InstrumentsWorkspace() {
     location.pathname.slice(base.length).replace(/^\/+|\/+$/g, "") || "dashboard";
   const slug =
     rawSlug === "configuration"
-      ? "coverage"
+      ? "sub-models"
       : rawSlug === "overview"
         ? "dashboard"
         : rawSlug === "records"
@@ -717,13 +717,7 @@ export function InstrumentsWorkspace() {
                 </aside>
               </div>
             ) : (
-              <div className="ppe-notice" style={{ margin: 16 }}>
-                <EyeOff size={18} />
-                <span>
-                  No cameras are assigned to Instrument Reading for this plant yet.
-                </span>
-                <Link to={`${base}/coverage`}>Check cameras &amp; models</Link>
-              </div>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
 
@@ -837,7 +831,7 @@ export function InstrumentsWorkspace() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No optical readings in scope.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
 
@@ -892,7 +886,7 @@ export function InstrumentsWorkspace() {
                   </dl>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No channels active.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
           </div>
@@ -951,7 +945,7 @@ export function InstrumentsWorkspace() {
                 </table>
               </div>
             ) : (
-              <p className="ppe-empty-compact">No active meters in scope.</p>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </>
@@ -1442,17 +1436,19 @@ export function InstrumentsWorkspace() {
       {/* =====================================================================
           4. CAMERAS & MODELS — Capabilities Above + Inline Station Viewer
          ===================================================================== */}
+      {slug === "sub-models" && !loading && !error && (
+        <div className="ppe-configuration">
+          <ModuleView
+            moduleId="instruments"
+            showHeader={false}
+            showAssignedCameras={false}
+            showBuiltInModels={false}
+          />
+        </div>
+      )}
+
       {slug === "coverage" && !loading && !error && (
         <div className="ppe-coverage-stack">
-          <div className="ppe-configuration">
-            <ModuleView
-              moduleId="instruments"
-              showHeader={false}
-              showAssignedCameras={false}
-              showBuiltInModels={false}
-            />
-          </div>
-
           <Panel
             title="Assigned Instrument Reading cameras"
             hint={`${readyCameras.length} of ${visibleAssigned.length} operational · select a camera to watch live captures`}
@@ -1567,9 +1563,7 @@ export function InstrumentsWorkspace() {
                 )}
               </div>
             ) : (
-              <p className="ppe-empty">
-                No cameras are assigned to Instrument Reading in this plant yet.
-              </p>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </div>

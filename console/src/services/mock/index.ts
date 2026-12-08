@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { RESOLVED_MODULES } from '@/registry'
 import { readJson, writeJson } from '@/lib/storage'
 import { listPlants } from '@/data/plantDirectory'
@@ -29,12 +30,12 @@ const normalizeSingleModule = (def: ModelDefinition): ModelDefinition => ({
   moduleIds: def.moduleIds.length > 1 ? [def.moduleIds[0]] : def.moduleIds,
 })
 const definitionEdits = () => readJson<ModelDefinition[]>(key('fleet', 'definitions'), []).map(normalizeSingleModule)
-const loadDefinitions = () => upsertAll(demoModelDefinitions(), definitionEdits())
+const loadDefinitions = () => upsertAll(realWorkspace ? [] : demoModelDefinitions(), definitionEdits())
 
 // Once edited, the stored list replaces the seed entirely so removals stay removed.
 function loadAssignments(siteId: string): CameraAssignment[] {
   const stored = readJson<CameraAssignment[] | null>(key(siteId, 'assignments'), null)
-  return stored ?? demoAssignments(siteId, demoCameras(siteId), demoModelDefinitions())
+  return stored ?? (realWorkspace ? [] : demoAssignments(siteId, demoCameras(siteId), demoModelDefinitions()))
 }
 
 function sanitizeCamera(camera: Camera): Camera {
@@ -44,7 +45,7 @@ function sanitizeCamera(camera: Camera): Camera {
 function loadCameras(siteId: string): Camera[] {
   const removed = new Set(readJson<string[]>(key(siteId, 'removed'), []))
   const edits = readJson<Camera[]>(key(siteId, 'cameras'), []).map(sanitizeCamera)
-  return upsertAll(demoCameras(siteId).filter(camera => !removed.has(camera.id)), edits).map(sanitizeCamera)
+  return upsertAll((realWorkspace ? [] : demoCameras(siteId)).filter(camera => !removed.has(camera.id)), edits).map(sanitizeCamera)
 }
 
 function endpoint(value: string) {
@@ -86,7 +87,7 @@ function validateAssignmentRecord(
 
 export function createDemoServices(): Services {
   return {
-    source: 'demo',
+    source: realWorkspace ? 'local' : 'demo',
     models: {
       listDefinitions: async () => delay(loadDefinitions()),
       saveDefinition: async (def, options) => {
@@ -189,12 +190,20 @@ export function createDemoServices(): Services {
             ...finalCamera,
             id: nextId,
             ...(options?.setupOnly ? { setupIncomplete: true, status: 'offline' as const } : {}),
-            credentialsRef: finalCamera.credentialsRef || `secret:${finalCamera.siteId}:${nextId}`,
+            credentialsRef: finalCamera.credentialsRef || (realWorkspace ? undefined : `secret:${finalCamera.siteId}:${nextId}`),
           }
         } else {
           const existing = latest.find(item => item.id === finalCamera.id)
           if (!existing) throw new Error('Camera record no longer exists.')
-          if (options?.setupOnly) finalCamera = { ...existing, name: cleanName, zone: sanitized.zone.trim() }
+          if (options?.setupOnly) {
+            finalCamera = {
+              ...existing,
+              name: cleanName,
+              zone: sanitized.zone.trim(),
+              assetTag: sanitized.assetTag,
+              tags: sanitized.tags,
+            }
+          }
           if (options?.expected && JSON.stringify(sanitizeCamera(existing)) !== JSON.stringify(sanitizeCamera(options.expected))) {
             throw new Error('Camera record was modified elsewhere. Reopen the editor and retry.')
           }
@@ -288,6 +297,7 @@ export function createDemoServices(): Services {
         await delay(undefined)
       },
       testConnection: async camera => {
+        if (realWorkspace) return { ok: false, message: 'Connect the camera API to verify the stream.' }
         const errors = validateCamera(camera)
         if (errors.length) return delay({ ok: false, message: errors[0] })
         const url = (camera.streamUrl ?? '').toLowerCase()
@@ -346,6 +356,13 @@ export function createDemoServices(): Services {
     },
     analytics: {
       plant: async query => {
+        if (realWorkspace) {
+          const cameras = loadCameras(query.siteId)
+          return { siteId: query.siteId, rangeDays: query.rangeDays, cameras: { total: cameras.length,
+            online: cameras.filter(c => c.status === 'online').length, armed: 0 },
+            activeModels: 0, detections: 0, openAlerts: 0, criticalAlerts: 0,
+            trend: [], previousTrend: [], byCategory: [], byCamera: [], byModel: [], bySeverity: [] }
+        }
         const result = demoAnalytics(query)
         if (!result) throw new Error(`Unknown plant ${query.siteId}`)
         return delay(result)

@@ -1,16 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FileSpreadsheet, Play, Radar, Server, Upload, X } from 'lucide-react'
-import type { Camera, CameraProtocol } from '@/domain/camera'
+import { FileSpreadsheet, Play, Server, Upload, X } from 'lucide-react'
+import type { Camera } from '@/domain/camera'
 import {
   parseCameraCsv,
-  scanSubnetCameras,
   SITE_AGENTS,
 } from '@/domain/provisioning'
 import { loadProfiles, loadZoneRules, startProvisioningJob } from './provisioningEngine'
-
-const CSV_PLACEHOLDER = `id,name,zone,protocol,host,port,streamUrl
-C-101,Gate 2 Inbound,Gate,rtsp,10.134.2.10,554,rtsp://10.134.2.10:554/stream1
-C-102,Casting Bay North,Production,rtsp,10.134.3.11,554,rtsp://10.134.3.11:554/stream1`
 
 export function BulkOnboardingModal({
   siteId,
@@ -23,13 +18,8 @@ export function BulkOnboardingModal({
   onClose: () => void
   onStarted: () => void
 }) {
-  const [mode, setMode] = useState<'csv' | 'scan'>('csv')
   const [csvText, setCsvText] = useState('')
-  const [subnet, setSubnet] = useState('10.134.60.0/24')
-  const [scanZone, setScanZone] = useState('Warehouse')
-  const [scanProtocol, setScanProtocol] = useState<CameraProtocol>('rtsp')
-  const [scanCount, setScanCount] = useState(24)
-  const [scannedDrafts, setScannedDrafts] = useState<Camera[]>([])
+  const [fileName, setFileName] = useState('')
   const [scheduleMode, setScheduleMode] = useState<'immediate' | 'off-hours'>('immediate')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -46,7 +36,7 @@ export function BulkOnboardingModal({
     [csvText, siteId, existingCameras],
   )
 
-  const draftList = mode === 'csv' ? preview.valid : scannedDrafts
+  const draftList = preview.valid
   const draftZones = useMemo(() => {
     const counts = new Map<string, number>()
     for (const c of draftList) counts.set(c.zone, (counts.get(c.zone) ?? 0) + 1)
@@ -63,18 +53,13 @@ export function BulkOnboardingModal({
     if (!file) return
     const text = await file.text()
     setCsvText(text)
+    setFileName(file.name)
     setError('')
-  }
-
-  const runScan = () => {
-    const found = scanSubnetCameras(subnet, scanZone, scanProtocol, scanCount, siteId, existingCameras)
-    setScannedDrafts(found)
-    setError(found.length === 0 ? 'All addresses in this subnet range are already registered.' : '')
   }
 
   const startPipeline = async () => {
     if (draftList.length === 0) {
-      setError('Upload a valid CSV inventory or discover streams before starting provisioning.')
+      setError('Upload a valid CSV file before importing cameras.')
       return
     }
     setBusy(true)
@@ -102,91 +87,62 @@ export function BulkOnboardingModal({
       <div className="cr-editor-shell">
         <header className="cr-editor-head">
           <div>
-            <h2 id="cr-bulk-title">Batch Camera Provisioning</h2>
-            <p>Import plant camera inventory or scan network subnets for automated zone configuration and activation.</p>
+            <h2 id="cr-bulk-title">Upload Camera File</h2>
+            <p>Upload a CSV inventory file to validate and onboard cameras.</p>
           </div>
-          <button type="button" className="cr-icon-btn" disabled={busy} onClick={onClose} aria-label="Close batch provisioning">
+          <button type="button" className="cr-icon-btn" disabled={busy} onClick={onClose} aria-label="Close upload file dialog">
             <X size={16} />
           </button>
         </header>
 
         <div className="cr-editor-body cr-bulk-body">
-          <div className="cr-segmented" role="tablist" aria-label="Provisioning source">
-            <button type="button" role="tab" aria-selected={mode === 'csv'} className={mode === 'csv' ? 'on' : ''} onClick={() => setMode('csv')}>
-              <FileSpreadsheet size={14} aria-hidden="true" />
-              <span>CSV Import</span>
-            </button>
-            <button type="button" role="tab" aria-selected={mode === 'scan'} className={mode === 'scan' ? 'on' : ''} onClick={() => setMode('scan')}>
-              <Radar size={14} aria-hidden="true" />
-              <span>Network Discovery</span>
-            </button>
-          </div>
-
-          {mode === 'csv' ? (
-            <div className="cr-bulk-section">
-              <div className="cr-bulk-actions">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  hidden
-                  onChange={e => void handleFile(e.target.files?.[0])}
-                />
-                <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>
-                  <Upload size={14} aria-hidden="true" /> Upload CSV
-                </button>
+          <div className="cr-bulk-section">
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              onChange={e => {
+                void handleFile(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <div className="cr-upload-drop">
+              <div className="cr-upload-drop-info">
+                <FileSpreadsheet size={20} aria-hidden="true" />
+                <div>
+                  <strong>{fileName || 'Select a CSV camera inventory file'}</strong>
+                  <small>Columns: id, name, zone, protocol, host, port, streamUrl</small>
+                </div>
               </div>
+              <div className="cr-bulk-actions">
+                <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>
+                  <Upload size={14} aria-hidden="true" /> {fileName ? 'Choose another file' : 'Upload File'}
+                </button>
+                {fileName && (
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => {
+                      setFileName('')
+                      setCsvText('')
+                      setError('')
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
 
-              <textarea
-                aria-label="Camera inventory CSV"
-                className="cr-csv-input num"
-                rows={6}
-                placeholder={CSV_PLACEHOLDER}
-                value={csvText}
-                onChange={e => setCsvText(e.target.value)}
-                spellCheck={false}
-              />
-
+            {fileName && (
               <div className="cr-dryrun-bar">
                 <span className="cr-dry-ok"><strong>{preview.valid.length}</strong> Validated</span>
                 <span className={preview.duplicates.length ? 'cr-dry-warn' : ''}><strong>{preview.duplicates.length}</strong> Duplicates</span>
                 <span className={preview.invalid.length ? 'cr-dry-crit' : ''}><strong>{preview.invalid.length}</strong> Invalid</span>
               </div>
-            </div>
-          ) : (
-            <div className="cr-bulk-section">
-              <div className="field-grid">
-                <label>
-                  Subnet / CIDR Range
-                  <input value={subnet} onChange={e => setSubnet(e.target.value)} placeholder="10.134.60.0/24" />
-                </label>
-                <label>
-                  Target Plant Zone
-                  <input value={scanZone} onChange={e => setScanZone(e.target.value)} placeholder="Gate, Production, Yard, Warehouse" />
-                </label>
-                <label>
-                  Protocol
-                  <select value={scanProtocol} onChange={e => setScanProtocol(e.target.value as CameraProtocol)}>
-                    <option value="rtsp">RTSP</option>
-                    <option value="onvif">ONVIF</option>
-                    <option value="http-mjpeg">HTTP MJPEG</option>
-                  </select>
-                </label>
-                <label>
-                  Host Range Limit
-                  <input type="number" min={1} max={240} value={scanCount} onChange={e => setScanCount(Math.min(240, Math.max(1, Number(e.target.value) || 1)))} />
-                </label>
-              </div>
-              <div className="cr-bulk-actions">
-                <button type="button" className="btn" onClick={runScan}>
-                  <Radar size={14} aria-hidden="true" /> Discover Streams
-                </button>
-                {scannedDrafts.length > 0 && (
-                  <span className="note">{scannedDrafts.length} streams staged for {scanZone}.</span>
-                )}
-              </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {draftZones.length > 0 && (
             <div className="cr-zone-preview">
@@ -232,7 +188,7 @@ export function BulkOnboardingModal({
             onClick={() => void startPipeline()}
           >
             <Play size={14} aria-hidden="true" />
-            <span>{busy ? 'Starting…' : `Start Provisioning (${draftList.length})`}</span>
+            <span>{busy ? 'Uploading…' : `Import Cameras (${draftList.length})`}</span>
           </button>
         </footer>
       </div>

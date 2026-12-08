@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 export interface TransactionTimelineStep {
   label: string
   time: string
@@ -57,7 +58,7 @@ export interface GateTransactionRecord {
   documents?: string[]
 }
 
-export const SEED_TRANSACTIONS: GateTransactionRecord[] = [
+export const SEED_TRANSACTIONS: GateTransactionRecord[] = realWorkspace ? [] : [
   {
     id: 'GT-2026-00481',
     plate: 'MH 12 AB 1234',

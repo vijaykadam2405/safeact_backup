@@ -177,7 +177,7 @@ export interface CsvImportPreview {
   duplicates: { row: number; id: string; host: string; reason: string }[]
 }
 
-const VALID_PROTOCOLS: CameraProtocol[] = ['rtsp', 'onvif', 'http-mjpeg', 'webrtc', 'usb', 'file']
+const VALID_PROTOCOLS: CameraProtocol[] = ['rtsps', 'rtsp', 'onvif', 'http-mjpeg', 'webrtc', 'usb', 'file']
 
 function splitCsvLine(line: string): string[] {
   const result: string[] = []

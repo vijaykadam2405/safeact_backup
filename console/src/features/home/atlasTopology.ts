@@ -25,8 +25,8 @@ const WORKSPACES: { id: string; name: string; path: string; permission: Permissi
   { id: 'overview', name: 'Plant overview', path: '', permission: 'plant.view', summary: 'Plant analytics, detection trends and event summaries.' },
   { id: 'control', name: 'Control Room', path: '/live', permission: 'operations.manage', summary: 'Camera inventory, model assignment, health and monitoring.' },
   { id: 'evidence', name: 'Evidence Room', path: '/evidence', permission: 'evidence.view', summary: 'Detection evidence and review verdicts for this plant.' },
-  { id: 'discovery', name: 'Discovery Review', path: '/review', permission: 'discovery.review', summary: 'Review and export detection annotations. The supplied sample run belongs to Chakan.' },
-  { id: 'registry', name: 'Model Registry', path: '/registry', permission: 'registry.view', summary: 'Built-in model catalogue, model status and inference types.' },
+  { id: 'discovery', name: 'Discovery Review', path: '/review', permission: 'discovery.review', summary: 'Review and export detection annotations.' },
+  { id: 'registry', name: 'Model Registry', path: '/registry', permission: 'registry.view', summary: 'Registered models, model status and inference types.' },
   { id: 'sharing', name: 'Shared Access', path: '/access', permission: 'access.manage', summary: 'Manage access to plant analytics and reports.' },
   { id: 'reports', name: 'ANPR Reports', path: '/module/access/reports', permission: 'reports.view', summary: 'Vehicle gate activity reports.' },
 ]
@@ -42,11 +42,11 @@ function plantNode(plant: PlantSummary, inventory?: PlantInventory): AtlasNodeDe
     status: healthColor[plant.status], fileId: `${plant.city}, ${plant.state}`, metric: detail,
     route: `/site/${plant.id}`, summary: `${plant.address ? `${plant.address} · ` : ''}${plant.city}, ${plant.state}`,
     metadata: inventory ? [
-      { label: 'Plant snapshot', value: plant.status },
+      { label: 'Plant status', value: plant.status },
       { label: 'Shift', value: plant.shift },
-      { label: 'Open alarms (demo)', value: String(plant.openAlarms) },
-      { label: 'Critical alarms (demo)', value: String(plant.criticalAlarms) },
-      { label: 'Sample evidence', value: String(EVIDENCE.filter(event => event.siteId === plant.id).length) },
+      { label: 'Open alarms', value: String(plant.openAlarms) },
+      { label: 'Critical alarms', value: String(plant.criticalAlarms) },
+      { label: 'Recorded evidence', value: String(EVIDENCE.filter(event => event.siteId === plant.id).length) },
     ] : [],
     kpis: inventory ? [
       { label: 'Cameras', value: String(inventory.cameras.length), color: 'var(--ink)' },
@@ -94,7 +94,7 @@ export function buildAtlasGraph(
     const flags = siteId === site ? inventories[site]?.configuration.enabled[module.id] : undefined
     return {
       id: `module:${module.id}`, label: module.name, cluster: 'modules', status: 'active', siteId: site,
-      fileId: 'Detection category', metric: flags ? `${cameraIds.length} assigned cameras · ${Object.values(flags).filter(Boolean).length} checks on` : `${module.counts.available} available checks`, position,
+      fileId: 'AI Model', metric: flags ? `${cameraIds.length} assigned cameras · ${Object.values(flags).filter(Boolean).length} sub-models on` : `${module.counts.available} available sub-models`, position,
       route, summary: module.blurb, kpis: [],
       destinations,
       metadata: flags ? module.capabilities.map(check => ({
@@ -116,18 +116,18 @@ export function buildAtlasGraph(
     : {}
   if (!plant) {
     add(root)
-    plants.forEach((item, index) => add({ ...plantNode(item, inventories[item.id]), position: { x: -300, y: (index - (Math.min(plants.length, 6) - 1) / 2) * 72 } }, [root.id]))
+    plants.forEach((item, index) => add({ ...plantNode(item, inventories[item.id]), position: { x: -305, y: (index - (plants.length - 1) / 2) * 68 } }, [root.id]))
     WORKSPACES.forEach((item, index) => {
       const firstPlant = plants.find(plant => can(plant.id, item.permission))
       if (firstPlant) add(workspace(firstPlant.id, item, {
-        x: -45 + (index % 2) * 245, y: (Math.floor(index / 2) - 1.5) * 86,
+        x: -45 + (index % 2) * 245, y: (Math.floor(index / 2) - 1.5) * 82,
       }), [root.id])
     })
     const operational = plants.find(item => can(item.id, 'operations.manage'))
     const accessOnly = plants.find(item => can(item.id, 'anpr.analytics.view'))
     RESOLVED_MODULES.forEach((item, index) => {
       const destination = operational ?? (item.id === 'access' ? accessOnly : undefined)
-      if (destination) add(category(destination.id, item, { x: 456, y: (index - 2.5) * 72 }), [root.id])
+      if (destination) add(category(destination.id, item, { x: 465, y: (index - (RESOLVED_MODULES.length - 1) / 2) * 72 }), [root.id])
     })
     addFleetBranches(plants, inventories, definitions, can, add)
     for (const item of WORKSPACES.filter(item => ['control', 'evidence', 'registry'].includes(item.id))) {
@@ -158,10 +158,12 @@ export function buildAtlasGraph(
         { label: 'Camera evidence', route: `${scope}/evidence?camera=${encodeURIComponent(camera.id)}` },
       ],
       metadata: [
-        { label: 'Protocol', value: camera.protocol.toUpperCase() },
+        ...(camera.assetTag ? [{ label: 'Asset tag', value: camera.assetTag }] : []),
+        { label: 'Protocol', value: `${camera.protocol.toUpperCase()}${camera.port ? ` :${camera.port}` : ''}` },
+        ...(camera.protocol === 'rtsps' ? [{ label: 'SSL verification', value: camera.verifySsl !== false ? (camera.caCertificateName ? `Verified (${camera.caCertificateName})` : 'Verified') : 'Disabled' }] : []),
         { label: 'Codec', value: camera.codec.toUpperCase() },
-        { label: 'Observed frame rate (demo)', value: `${camera.health.fpsActual} fps` },
-        { label: 'Observed bitrate (demo)', value: `${camera.health.bitrateMbps} Mbps` },
+        { label: 'Actual frame rate', value: `${camera.health.fpsActual} fps` },
+        { label: 'Stream bitrate', value: `${camera.health.bitrateMbps} Mbps` },
         { label: 'Scale', value: camera.mmPerPx ? `${camera.mmPerPx} mm/px` : 'Uncalibrated' },
         ...(camera.health.lastError ? [{ label: 'Last reported issue', value: camera.health.lastError }] : []),
       ],
@@ -238,11 +240,11 @@ export function buildAtlasGraph(
     const nodeId = `model:${id}`
     for (const moduleId of moduleIds) modules.set(moduleId, [...modules.get(moduleId) ?? [], nodeId])
     add({
-      id: nodeId, label: definition?.name ?? id, cluster: 'models', status: modelNodeStatus, fileId: 'Assigned model',
+      id: nodeId, label: definition?.name ?? id, cluster: 'models', status: modelNodeStatus, fileId: 'Sub-model',
       position: { x: -35, y: (index - (modelIds.length - 1) / 2) * 79 },
       siteId: plant.id, cameraId: current.id, modelId: id, detectionOn,
       metric: detectionOn === undefined ? 'Assigned' : readinessLabel,
-      summary: classes.length ? `Enabled classes: ${classes.map(classId => definition?.classes.find(item => item.id === classId)?.label ?? classId).join(', ')}.` : 'No detection classes are enabled for this assignment.',
+      summary: classes.length ? `Enabled detections: ${classes.map(classId => definition?.classes.find(item => item.id === classId)?.label ?? classId).join(', ')}.` : 'No detections are enabled for this sub-model.',
       route: definition ? `${scope}/registry/models/${encodeURIComponent(id)}` : undefined, kpis: [],
       metadata: definition ? [
         { label: 'Registry version', value: definition.version },
@@ -257,7 +259,7 @@ export function buildAtlasGraph(
         const detectionOn = classes.includes(check.id)
         add({
           id: `check:${id}:${check.id}`, label: check.label, cluster: 'checks',
-          status: detectionOn ? 'healthy' : 'offline', fileId: 'Detection class',
+          status: detectionOn ? 'healthy' : 'offline', fileId: 'Enabled detection',
           siteId: plant.id, cameraId: current.id, modelId: id, classId: check.id,
           metric: detectionOn ? 'On' : 'Off', detectionOn,
           summary: `Detection for ${check.label} on ${current.name}.`, kpis: [],

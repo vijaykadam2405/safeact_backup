@@ -1,10 +1,11 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useAnpr, useAnprCollection } from '../state/AnprProvider';
 import { useEffect, useState } from 'react';
 import { Search, Plus, X, ChevronDown, Filter, Edit2, UserX, UserCheck, Shield, Eye, EyeOff } from 'lucide-react';
 
 const ROLES = ['Admin', 'User'];
 const DEPARTMENTS = ['Gate Operations', 'Weighbridge', 'Administration', 'Security', 'Management', 'IT'];
-const GATES = ['Gate-01', 'Gate-02', 'Gate-03', 'Gate-04', 'All Gates', 'N/A (Admin)'];
+const GATES = realWorkspace ? ['All Gates', 'N/A (Admin)'] : ['Gate-01', 'Gate-02', 'Gate-03', 'Gate-04', 'All Gates', 'N/A (Admin)'];
 
 const ROLE_CFG: Record<string, string> = {
   Admin:                  'bg-amber-50 text-amber-700 border-amber-200',

@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useAssignments, useCameras, useModelDefinitions, useSharePolicies } from '@/hooks/data'
 import { PLANT_SCOPES, recipientScopes } from '@/domain/sharing'
@@ -302,7 +303,7 @@ export function PlantOverview() {
                       return (
                         <tr key={module.id}>
                           <td><strong>{module.name}</strong></td>
-                          <td><Tag kind={badge.kind}>{badge.label}</Tag></td>
+                          <td>{realWorkspace ? '—' : <Tag kind={badge.kind}>{badge.label}</Tag>}</td>
                           <td className="num">{cameraCount}</td>
                           <td className="num">{checksOn}/{checksAvailable}</td>
                           <td>

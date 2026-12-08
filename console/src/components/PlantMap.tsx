@@ -62,7 +62,8 @@ function groupSpread(plants: PlantSummary[]): number {
   return maxDist
 }
 
-export function PlantMap({ plants }: { plants: PlantSummary[] }) {
+export function PlantMap({ plants: directory }: { plants: PlantSummary[] }) {
+  const plants = useMemo(() => directory.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon)), [directory])
   const navigate = useNavigate()
   const [hover, setHover] = useState<PlantSummary | null>(null)
   const [selected, setSelected] = useState<PlantSummary | null>(null)

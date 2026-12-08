@@ -1,3 +1,4 @@
+import { workspaceKey } from '@/auth/workspace'
 import { cameraCompatibility, type Camera, type CameraAssignment, type CameraLifecycleState } from '@/domain/camera'
 import { createInstance } from '@/domain/model'
 import {
@@ -11,9 +12,9 @@ import { readJson, writeJson } from '@/lib/storage'
 import { APPLIANCES } from '@/registry'
 import { services } from '@/services'
 
-const JOB_PREFIX = 'safeact:provision-job:v1:'
-const RULES_PREFIX = 'safeact:provision-rules:v1:'
-const PROFILES_PREFIX = 'safeact:provision-profiles:v1:'
+const JOB_PREFIX = workspaceKey('safeact:provision-job:v1:')
+const RULES_PREFIX = workspaceKey('safeact:provision-rules:v1:')
+const PROFILES_PREFIX = workspaceKey('safeact:provision-profiles:v1:')
 
 export interface ZoneProgress {
   zone: string
@@ -272,10 +273,6 @@ function loadJob(siteId: string): StoredJob | null {
 function saveJob(siteId: string, job: StoredJob | null) {
   writeJson(`${JOB_PREFIX}${siteId}`, job)
   notify(siteId, job)
-}
-
-export function getProvisioningSummary(siteId: string): ProvisioningSummary | null {
-  return summarizeJob(loadJob(siteId), siteId)
 }
 
 export function subscribeProvisioning(siteId: string, callback: Listener): () => void {

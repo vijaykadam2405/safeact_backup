@@ -1,3 +1,4 @@
+import { realWorkspace, workspaceKey } from '@/auth/workspace'
 import { APPLIANCES, RESOLVED_MODULES } from '@/registry'
 import { getPlant, plantFixtures } from '@/data/plants'
 import { readJson } from '@/lib/storage'
@@ -10,13 +11,13 @@ function initialConfiguration(siteId: string): Configuration {
   const fixtures = plantFixtures(siteId), plant = getPlant(siteId)
   const enabled: Enabled = {}, assignment: Assignment = {}
   for (const module of RESOLVED_MODULES) {
-    enabled[module.id] = Object.fromEntries(module.capabilities.map(capability => [capability.id, Boolean(capability.defaultOn) && capability.availability === 'available']))
+    enabled[module.id] = Object.fromEntries(module.capabilities.map(capability => [capability.id, !realWorkspace && Boolean(capability.defaultOn) && capability.availability === 'available']))
     assignment[module.id] = [...(fixtures.assignment[module.id] ?? [])]
   }
   return { version: 1, applianceId: plant?.appliance.includes('Ada') ? 'ada' : 'spark', liveFps: 1, enabled, assignment }
 }
 
-export const PLANT_CONFIGURATION_PREFIX = 'safeact:configuration:v1:'
+export const PLANT_CONFIGURATION_PREFIX = workspaceKey('safeact:configuration:v1:')
 export const PLANT_CONFIGURATION_CHANGED = 'safeact:plant-configuration-changed'
 
 export function loadConfiguration(siteId: string): Configuration {

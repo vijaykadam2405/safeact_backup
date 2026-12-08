@@ -1,5 +1,7 @@
 # Frontend implementation status
 
+The current frontend includes optional HTTP adapters for login, session/site discovery, individual camera configuration and connection probes. Other service domains continue to use the demo adapter. See [environment and API ownership](../console/README.md#environment-and-api-ownership) for the integration boundary and CORS requirements. Historical implementation notes below describe the work at the time they were written.
+
 ## Module workspaces
 
 PPE & Personnel retains its safety overview, incident review, zone requirements,

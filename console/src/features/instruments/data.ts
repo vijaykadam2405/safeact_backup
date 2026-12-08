@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import type { Camera, CameraAssignment } from "@/domain/camera";
 import type { ModelDefinition } from "@/domain/model";
 import { SHIPPABLE } from "@/registry";
@@ -177,6 +178,7 @@ const METER_TEMPLATES: Omit<InstrumentMeter, "id" | "cameraId" | "zone">[] = [
 ];
 
 export function metersForCoverage(coverage: InstrumentCoverage[]): InstrumentMeter[] {
+  if (realWorkspace) return [];
   return coverage
     .filter((c) => c.available)
     .flatMap(({ camera }) =>
@@ -299,6 +301,7 @@ export function buildReadings(
   zoneChannels: ZoneChannels,
   setpoints: MeterSetpoints,
 ): InstrumentReadingSample[] {
+  if (realWorkspace) return [];
   return meters.flatMap((meter) => {
     const enabled = new Set(
       zoneChannels[meter.zone] ?? INSTRUMENT_CAPABILITIES.map((c) => c.id),

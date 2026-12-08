@@ -1,11 +1,10 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
-  Pause,
-  Play,
   Search,
   SlidersHorizontal,
   VideoOff,
@@ -24,6 +23,9 @@ export function LiveFeedScene({
   large?: boolean
 }) {
   const { camera, detections } = pipeline
+  if (realWorkspace) return <div className={`cr-scene ${large ? 'cr-scene-large' : ''}`} aria-label="Camera preview">
+    <div className="cr-raw-overlay"><span>—</span></div>
+  </div>
   return (
     <div className={`cr-scene ${large ? 'cr-scene-large' : ''}`}>
       <div className="cr-scene-grid" aria-hidden="true" />
@@ -78,11 +80,9 @@ export function LiveWall({
   const [search, setSearch] = useState('')
   const [zoneFilter, setZoneFilter] = useState('')
   const [moduleFilter, setModuleFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'degraded'>('all')
   const [alertsFirst, setAlertsFirst] = useState(true)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(12)
-  const [livePulse, setLivePulse] = useState(true)
   const [tick, setTick] = useState(0)
   const [expandedId, setExpandedId] = useState<string | null>(() => searchParams.get('camera'))
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -102,10 +102,9 @@ export function LiveWall({
   }
 
   useEffect(() => {
-    if (!livePulse) return
     const timer = window.setInterval(() => setTick(prev => (prev + 1) % 60), 2600)
     return () => window.clearInterval(timer)
-  }, [livePulse])
+  }, [])
 
   useEffect(() => {
     if (!expandedId) return
@@ -118,7 +117,7 @@ export function LiveWall({
 
   useEffect(() => {
     setPage(1)
-  }, [search, zoneFilter, moduleFilter, statusFilter, pageSize])
+  }, [search, zoneFilter, moduleFilter, pageSize])
 
   const liveCameras = useMemo(
     () => (cameras.data ?? []).filter(c => c.status === 'online' || c.status === 'degraded'),
@@ -137,14 +136,13 @@ export function LiveWall({
     const q = search.trim().toLowerCase()
     const filtered = pipelines.filter(item => {
       if (zoneFilter && item.camera.zone !== zoneFilter) return false
-      if (statusFilter !== 'all' && item.camera.status !== statusFilter) return false
       if (moduleFilter && !item.activeModules.some(m => m.id === moduleFilter)) return false
       if (q && !`${item.camera.id} ${item.camera.name} ${item.camera.zone}`.toLowerCase().includes(q)) return false
       return true
     })
     if (!alertsFirst) return filtered
     return [...filtered].sort((a, b) => b.alertCount - a.alertCount)
-  }, [pipelines, search, zoneFilter, statusFilter, moduleFilter, alertsFirst])
+  }, [pipelines, search, zoneFilter, moduleFilter, alertsFirst])
 
   const totalPages = Math.max(1, Math.ceil(matches.length / pageSize))
   const safePage = Math.min(page, totalPages)
@@ -215,12 +213,6 @@ export function LiveWall({
               {RESOLVED_MODULES.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
 
-            <select aria-label="Filter by stream status" value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}>
-              <option value="all">Online &amp; Degraded</option>
-              <option value="online">Online only</option>
-              <option value="degraded">Degraded only</option>
-            </select>
-
             <label className="cr-alerts-first">
               <input type="checkbox" checked={alertsFirst} onChange={e => setAlertsFirst(e.target.checked)} />
               <span>Alerts first</span>
@@ -236,16 +228,6 @@ export function LiveWall({
                 onChange={e => setSearch(e.target.value)}
               />
             </label>
-
-            <button
-              type="button"
-              className={`cr-pulse-btn ${livePulse ? 'on' : ''}`}
-              onClick={() => setLivePulse(prev => !prev)}
-              title={livePulse ? 'Pause live inference updates' : 'Resume live inference updates'}
-            >
-              {livePulse ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
-              <span>{livePulse ? 'Live' : 'Paused'}</span>
-            </button>
           </div>
         </header>
 

@@ -1,3 +1,5 @@
+import { RegistryRecord } from '../../components/RegistryRecord'
+import { realWorkspace } from '@/auth/workspace'
 import { useNavigate, useParams } from '@/features/anpr/navigation';
 import { ArrowLeft, Truck, CheckCircle, ArrowRight } from 'lucide-react';
 import { useState } from 'react';
@@ -20,6 +22,13 @@ export default function VehicleDetails() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('Overview');
 
+  if (realWorkspace) return <RegistryRecord
+    title="Vehicle information"
+    backLabel="Back to vehicles"
+    onBack={() => navigate('/vehicles')}
+    fields={{ 'Plate number': vehicle?.plate, 'Vehicle type': vehicle?.type, Owner: vehicle?.owner, Transporter: vehicle?.transporter, Capacity: vehicle?.capacity }}
+    sections={['Visit history', 'Security', 'Audit']}
+  />
   if (!vehicle) return <section><h2>Vehicle not found</h2><button onClick={() => navigate('/vehicles')}>Back to vehicles</button></section>;
   const editOwner = () => {
     const owner = window.prompt('Vehicle owner', vehicle.owner)?.trim();

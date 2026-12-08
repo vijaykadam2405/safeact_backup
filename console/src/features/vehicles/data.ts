@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import type { Camera, CameraAssignment } from "@/domain/camera";
 import type { ModelDefinition } from "@/domain/model";
 import { SHIPPABLE } from "@/registry";
@@ -279,6 +280,7 @@ export function buildTransits(
   dwellLimits: ZoneDwellLimits,
   zoneDetections: ZoneDetections,
 ): VehicleTransit[] {
+  if (realWorkspace) return [];
   return coverage
     .filter((c) => c.available)
     .flatMap(({ camera }) => {
@@ -387,6 +389,7 @@ export function buildBayStates(
   coverage: VehicleCoverage[],
   zoneDetections: ZoneDetections,
 ): LoadingBayState[] {
+  if (realWorkspace) return [];
   const states: LoadingBayState["status"][] = [
     "Loading · Tailgate down",
     "Unloading · Occupied",
@@ -421,6 +424,7 @@ export function buildStockyardStacks(
   coverage: VehicleCoverage[],
   zoneDetections: ZoneDetections,
 ): StockyardStack[] {
+  if (realWorkspace) return [];
   const elements = ["Wall panels", "Precast beams", "Hollowcore slabs", "Bridge columns"];
   return coverage
     .filter(

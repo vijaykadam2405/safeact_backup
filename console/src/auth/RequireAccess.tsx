@@ -4,8 +4,9 @@ import { useSession } from './SessionProvider'
 import type { Permission } from './types'
 
 export function RequireSession({ children }: { children: ReactNode }) {
-  const { session } = useSession()
+  const { session, restoring } = useSession()
   const location = useLocation()
+  if (restoring) return <main className="access-message" role="status">Restoring session…</main>
   return session ? children : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
 }
 

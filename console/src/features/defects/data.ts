@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import type { Camera, CameraAssignment } from "@/domain/camera";
 import type { ModelDefinition } from "@/domain/model";
 import { SHIPPABLE } from "@/registry";
@@ -252,6 +253,7 @@ export function buildInspections(
   zoneRules: ZoneRules,
   areaLimits: ZoneAreaLimits,
 ): InspectedElement[] {
+  if (realWorkspace) return [];
   return coverage
     .filter((c) => c.available)
     .flatMap(({ camera }) => {

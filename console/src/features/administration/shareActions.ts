@@ -1,3 +1,4 @@
+import { reservedAdminName } from '@/auth/workspace'
 import { DEMO_ACCOUNTS, useSession } from '@/auth/SessionProvider'
 import { externalUserId, loadExternalUsers, normalizeUsername, upsertExternalUser } from '@/auth/externalUsers'
 import { services } from '@/services'
@@ -10,7 +11,7 @@ export const userName = (userId: string) =>
 /** Resolves a demo account or registers an arbitrary external username for Plant Overview access. */
 export function resolveOrRegisterUsername(rawInput: string, siteId: string): { userId: string; displayName: string; signInHint: string } | null {
   const clean = normalizeUsername(rawInput)
-  if (!clean || clean === 'admin') return null
+  if (!clean || reservedAdminName(clean)) return null
   if (clean === 'user' || clean === 'user:wada' || clean === 'wada user') {
     if (siteId === 'wada') return null
     return { userId: 'user:wada', displayName: 'Wada User', signInHint: 'user' }

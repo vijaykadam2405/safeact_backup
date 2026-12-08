@@ -8,15 +8,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  FileText,
   Film,
   Maximize2,
   Pause,
   Play,
   Search,
-  Send,
   ShieldAlert,
-  Trash2,
   Video,
   X,
   XCircle,
@@ -30,14 +27,6 @@ import { EVENT_CATEGORIES, EVIDENCE, type EvidenceClip } from '@/registry/fleet'
 interface ClipOverride {
   verdict?: EvidenceClip['verdict']
   acknowledgedBy?: string
-}
-
-interface SentReportRecord {
-  id: string
-  sentAt: string
-  recipient: string
-  clipCount: number
-  title: string
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -185,10 +174,6 @@ export function EvidenceLibrary() {
 
   const [search, setSearch] = useState('')
   const [overrides, setOverrides] = useState<Record<string, ClipOverride>>({})
-  const [reportClipIds, setReportClipIds] = useState<string[]>([])
-  const [reportTitle, setReportTitle] = useState('Shift Safety & Compliance Incident Report')
-  const [reportNotes, setReportNotes] = useState('')
-  const [sentReports, setSentReports] = useState<SentReportRecord[]>([])
   const [playing, setPlaying] = useState(false)
   const [playSec, setPlaySec] = useState(0)
   const [expandedOpen, setExpandedOpen] = useState(false)
@@ -316,32 +301,6 @@ export function EvidenceLibrary() {
     }))
   }
 
-  const toggleClipInReport = (clipId: string) => {
-    setReportClipIds(prev => (prev.includes(clipId) ? prev.filter(id => id !== clipId) : [...prev, clipId]))
-  }
-
-  const reportClips = useMemo(
-    () => plantEvidence.filter(clip => reportClipIds.includes(clip.id)),
-    [plantEvidence, reportClipIds],
-  )
-
-  const handleSendReportToAdmin = () => {
-    if (reportClips.length === 0) return
-    const now = new Date()
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
-    const newRecord: SentReportRecord = {
-      id: `RPT-${String(sentReports.length + 1).padStart(3, '0')}`,
-      sentAt: `Today · ${timeStr}`,
-      recipient: 'Admin',
-      clipCount: reportClips.length,
-      title: reportTitle.trim() || 'Shift Safety & Compliance Incident Report',
-    }
-    setSentReports(prev => [newRecord, ...prev])
-    setReportClipIds([])
-    setReportNotes('')
-  }
-
-  const selectedInReport = selected ? reportClipIds.includes(selected.id) : false
   const selectedModuleName = selected ? moduleName(selected.moduleId) : ''
   const selectedCategoryName = selected ? categoryName(selected.categoryId) : ''
 
@@ -572,11 +531,6 @@ export function EvidenceLibrary() {
                       {VERDICT_META[selected.verdict].label}
                     </span>
                     <span className="er-module-chip">{selectedModuleName}</span>
-                    {selectedInReport && (
-                      <span className="er-report-chip">
-                        <FileText size={11} aria-hidden="true" /> In report
-                      </span>
-                    )}
                   </div>
                   <h2>{selected.headline}</h2>
                   <p className="er-detail-sub num">
@@ -598,6 +552,36 @@ export function EvidenceLibrary() {
                 }}
                 onExpand={() => setExpandedOpen(true)}
               />
+
+              <div className="er-actions-bar" role="group" aria-label="Clip verdict and report actions">
+                <button
+                  type="button"
+                  className={`er-action-btn er-btn-confirm ${selected.verdict === 'confirmed' ? 'is-active' : 'is-inactive'}`}
+                  onClick={() =>
+                    updateClipOverride(selected.id, {
+                      verdict: 'confirmed',
+                      acknowledgedBy: 'Admin',
+                    })
+                  }
+                >
+                  <CheckCircle2 size={14} aria-hidden="true" />
+                  <span>Confirmed</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`er-action-btn er-btn-false ${selected.verdict === 'pass' ? 'is-active' : ''}`}
+                  onClick={() =>
+                    updateClipOverride(selected.id, {
+                      verdict: 'pass',
+                      acknowledgedBy: 'Admin',
+                    })
+                  }
+                >
+                  <XCircle size={14} aria-hidden="true" />
+                  <span>Clear / False Alarm</span>
+                </button>
+              </div>
 
               <div className="er-detail-section">
                 <h3>Recorded Clip Details</h3>
@@ -646,120 +630,6 @@ export function EvidenceLibrary() {
                   </div>
                 )}
               </div>
-
-              <div className="er-actions-bar" role="group" aria-label="Clip verdict and report actions">
-                <button
-                  type="button"
-                  className={`er-action-btn er-btn-confirm ${selected.verdict === 'confirmed' ? 'is-active' : 'is-inactive'}`}
-                  onClick={() =>
-                    updateClipOverride(selected.id, {
-                      verdict: 'confirmed',
-                      acknowledgedBy: 'Admin',
-                    })
-                  }
-                >
-                  <CheckCircle2 size={14} aria-hidden="true" />
-                  <span>Confirmed</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`er-action-btn er-btn-false ${selected.verdict === 'pass' ? 'is-active' : ''}`}
-                  onClick={() =>
-                    updateClipOverride(selected.id, {
-                      verdict: 'pass',
-                      acknowledgedBy: 'Admin',
-                    })
-                  }
-                >
-                  <XCircle size={14} aria-hidden="true" />
-                  <span>Clear / False Alarm</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`er-action-btn er-btn-report ${selectedInReport ? 'is-active' : ''}`}
-                  onClick={() => toggleClipInReport(selected.id)}
-                >
-                  <FileText size={14} aria-hidden="true" />
-                  <span>Add to Report</span>
-                </button>
-              </div>
-
-              {(reportClips.length > 0 || sentReports.length > 0) && (
-                <div className="er-report-builder">
-                  {reportClips.length > 0 && (
-                    <div className="er-report-card">
-                      <div className="er-report-head">
-                        <div>
-                          <h3>Incident Report Draft ({reportClips.length})</h3>
-                          <span>Compiled for Admin review &amp; sign-off</span>
-                        </div>
-                        <span className="er-admin-pill">To: Admin</span>
-                      </div>
-
-                      <input
-                        type="text"
-                        className="er-report-input"
-                        value={reportTitle}
-                        onChange={e => setReportTitle(e.target.value)}
-                        aria-label="Report title"
-                      />
-
-                      <ul className="er-report-items">
-                        {reportClips.map(item => (
-                          <li key={item.id}>
-                            <div className="er-report-item-main">
-                              <strong>{item.headline}</strong>
-                              <span className="num">
-                                {formatClipDate(item.date)} · {item.time} · {item.cameraRef} · {VERDICT_META[item.verdict].label}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              className="er-icon-btn"
-                              onClick={() => toggleClipInReport(item.id)}
-                              aria-label={`Remove ${item.headline} from report`}
-                              title="Remove from report"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <textarea
-                        rows={2}
-                        className="er-report-notes"
-                        placeholder="Add shift remarks or corrective action notes for Admin..."
-                        value={reportNotes}
-                        onChange={e => setReportNotes(e.target.value)}
-                      />
-
-                      <button type="button" className="er-send-report-btn" onClick={handleSendReportToAdmin}>
-                        <Send size={14} aria-hidden="true" />
-                        <span>Send Report to Admin ({reportClips.length} clip{reportClips.length === 1 ? '' : 's'})</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {sentReports.length > 0 && (
-                    <div className="er-sent-list" role="status">
-                      {sentReports.slice(0, 3).map(rep => (
-                        <div key={rep.id} className="er-sent-item">
-                          <CheckCircle2 size={14} aria-hidden="true" />
-                          <div>
-                            <strong>{rep.id} sent to {rep.recipient}</strong>
-                            <span className="num">
-                              {rep.title} · {rep.clipCount} clip{rep.clipCount === 1 ? '' : 's'} · {rep.sentAt}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
             </>
           ) : (
             <EmptyState title="No clip selected">Choose a recorded clip from the list to inspect its footage and details.</EmptyState>

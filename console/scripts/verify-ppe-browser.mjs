@@ -79,8 +79,8 @@ try {
     "Dashboard renders missing-PPE breakdown chart",
   );
   check(
-    await q(`document.querySelectorAll('.ppe-tabs a').length===4`),
-    "PPE workspace renders four clean tabs",
+    await q(`Array.from(document.querySelectorAll('.ppe-tabs a'), a => new URL(a.href).pathname.split('/').pop()).join(',') === 'dashboard,incidents,zones,coverage,sub-models'`),
+    "PPE workspace renders all five section routes in order",
   );
   check(
     await q(`document.querySelectorAll('.ppe-proof-strip .ppe-proof-card').length>0`),
@@ -199,12 +199,17 @@ try {
       !(await local()).zoneHazards.Production.includes("fire"),
     "Zone PPE and hazard detection checklists save directly without requiring a reason",
   );
+  await navigate("sub-models");
+  check(
+    await q(`document.querySelectorAll('.ppe-configuration .cap').length===8 && !document.querySelector('.ppe-configuration .model-grid .card')`),
+    "Sub-models displays the eight PPE capabilities",
+  );
   await navigate("coverage");
   check(
     await q(
-      `document.querySelectorAll('.cap').length===8 && document.querySelectorAll('.ppe-cam-card').length===8 && !document.querySelector('.ppe-coverage-summary') && document.querySelectorAll('.ppe-configuration .model-grid .card').length===0 && document.querySelector('.ppe-configuration').getBoundingClientRect().top < document.querySelector('.ppe-cameras-split').getBoundingClientRect().top`,
+      `document.querySelectorAll('.ppe-cameras-split .ppe-cam-card').length===8 && !document.querySelector('.ppe-coverage-summary') && !document.querySelector('.ppe-configuration')`,
     ),
-    "Cameras & models shows capabilities above, compact grid of 8 assigned PPE cameras, and no empty summary banner",
+    "Cameras displays the eight assigned cameras in their own section",
   );
   await q(`document.querySelectorAll('.ppe-cam-card')[1].click()`);
   await pause();

@@ -1,4 +1,4 @@
-/// <reference types="vite/client" />
+import { GOOGLE_MAPS_BROWSER_KEY as GOOGLE_KEY } from '@/config/env'
 import { useEffect, useRef, useState } from 'react'
 import { importLibrary, setOptions } from '@googlemaps/js-api-loader'
 import L from 'leaflet'
@@ -32,7 +32,6 @@ interface Props {
   onSelectLocation: (selection: LocationSelection) => void
 }
 
-const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim()
 if (GOOGLE_KEY) setOptions({ key: GOOGLE_KEY, v: 'quarterly' })
 
 const INDIA_CENTER: [number, number] = [22.1, 79.1]

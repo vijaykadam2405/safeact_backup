@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
@@ -121,7 +122,7 @@ export function ModelRegistry() {
 
     const baseRows =
       definitions.data?.map((def) => {
-        const builtIn = MODELS.find((item) => item.id === def.id);
+        const builtIn = realWorkspace ? undefined : MODELS.find((item) => item.id === def.id);
         const rawModList = def.moduleIds.length
           ? def.moduleIds
               .map((mid) => {
@@ -145,7 +146,7 @@ export function ModelRegistry() {
           note: def.note ?? builtIn?.note,
         };
       }) ??
-      MODELS.map((m) => ({
+      (realWorkspace ? [] : MODELS).map((m) => ({
         id: m.id,
         name: m.name,
         kind: m.kind,
@@ -488,7 +489,7 @@ export function ModelRegistry() {
             </div>
           </div>
 
-          {visibleModels.length ? (
+          {visibleModels.length || viewMode === "table" ? (
             viewMode === "cards" ? (
               <div className="reg-cards-grid">
                 {visibleModels.map((m) => {

@@ -2,8 +2,7 @@
 
 Current frontend structure: [architecture and migration map](../docs/FRONTEND_STRUCTURE.md).
 Implemented foundations and remaining work: [implementation status](../docs/IMPLEMENTATION_STATUS.md).
-The application opens a local Admin/User demo sign-in. Admin has full access to
-all plants and pages; User sees only explicitly shared insights.
+With the API URL unset, the application opens a local Admin/User demo sign-in. The demo Admin has full access to all plants and pages; the demo User sees only explicitly shared insights.
 Existing pages now live under `src/features/`, with routing in `src/app/routes.tsx`.
 
 Single entry point for every SafeAct detection module: ANPR, PPE, industrial
@@ -22,6 +21,26 @@ React 18 · TypeScript · Vite 5 · react-router. Shared design tokens live in
 `src/styles/tokens.css`. ANPR reuses the supplied page components, Lucide icons
 and Recharts within SafeAct's shell. Its scoped utility CSS is compiled against
 those same tokens at build time. See [ANPR integration](../docs/ANPR_INTEGRATION.md).
+
+## Environment and API ownership
+
+Use one local file, `console/.env`. On a fresh checkout, create it with the entries below. Leave them empty for demo mode and the default map fallback. Vite reads public settings at startup and embeds them at build time. Restart after a local change, or rebuild for deployment. Keep passwords, infrastructure tokens and private keys outside `VITE_*`.
+
+```dotenv
+VITE_SAFEACT_API_URL=
+VITE_GOOGLE_MAPS_API_KEY=
+```
+
+| Location | Responsibility |
+|---|---|
+| `src/config/env.ts` | Reads the backend base URL and optional Google Maps browser key. |
+| `src/services/api/config.ts` | Selects backend mode when the normalized API URL is populated. |
+| `src/services/api/http.ts` | Sends JSON requests, bearer tokens and revision headers. Handles timeouts, errors and response headers. |
+| `src/services/api/auth.ts` | Backend login, session restoration and site memberships. |
+| `src/services/api/cameras.ts` | HTTP camera inventory, individual create/update and connection probes. |
+| `src/services/contracts.ts`, `src/services/index.ts`, `src/services/mock/` | Shared contracts, adapter selection and demo implementations. Models, analytics and sharing still use the demo service. The HTTP camera adapter has limited batch, deletion and assignment support. |
+
+For a separate backend origin, configure CORS **on the backend**. Allow the exact deployed frontend origin and the local development origin where applicable (for example `http://localhost:5000` or `http://127.0.0.1:5000`). Handle OPTIONS preflights for GET, POST, PATCH and PUT. Allow Authorization, Content-Type, If-Match and Idempotency-Key request headers. Expose ETag, Location and X-Request-ID so the frontend can read them. Vite's dev-server settings and Vercel's SPA rewrite do not configure a remote API.
 
 ---
 
@@ -110,29 +129,13 @@ flags, at 6–9 fps, so it is event-driven rather than continuous.
 
 ## Layout
 
-```
-src/
-  registry/          the source of truth — edit this, not the components
-    types.ts         schema + the SHIPPABLE licence table
-    inferenceKinds.ts ways a model can produce an answer
-    models.ts        every model, measured score, licence, artefact paths
-    modules.ts       modules and their capabilities
-    plant.ts         appliances, cameras, site, sample events
-    index.ts         the resolver: derives availability, cost and readiness
-  lib/capacity.ts    plant-wide load from assignment x capabilities x hardware
-  state/console.tsx  assignment, toggles, appliance and rate
-  components/        StatusBar · ModuleRail · Inspector · Icon · primitives
-  views/             CommandDeck · ModuleView · ModelRegistry
-  styles/            tokens.css (both themes) · app.css
-```
-
-## Still to wire
-
-Everything below is frontend work, independent of which models exist.
-
-- `Apply to plant` and `Export camera manifest` are inert buttons.
-- Assignment state is in memory. It wants a backend, or at minimum
-  `localStorage`.
-- Events are a fixed sample in `plant.ts`; the real feed is a WebSocket.
-- No camera preview, no clip review, no zone or polygon editor.
-- No auth, no roles.
+| Directory under `src/` | Contents |
+|---|---|
+| `app/`, `layouts/` | Routes, providers and application shells |
+| `auth/` | Session state and permission guards |
+| `components/` | Shared navigation, controls and visual components |
+| `features/` | Plant and fleet pages, camera workflows and detection modules |
+| `config/`, `services/` | Public build settings, data contracts and adapters |
+| `data/`, `registry/`, `domain/` | Plant directory, fixtures, model definitions, types and validation |
+| `state/`, `hooks/`, `lib/` | Shared state, subscriptions, persistence helpers and calculations |
+| `styles/` | Common styles and generated ANPR stylesheet |

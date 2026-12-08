@@ -1,3 +1,4 @@
+import { formatIstClock } from "@/lib/formatIstClock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
@@ -17,20 +18,6 @@ function hashCode(input: string) {
     h = Math.imul(h ^ input.charCodeAt(i), 16777619);
   }
   return h >>> 0;
-}
-
-function formatIstClock(iso: string, offsetSec = 0) {
-  const dt = new Date(Date.parse(iso) + offsetSec * 1000);
-  return dt.toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
 }
 
 function drawCctvFrame(

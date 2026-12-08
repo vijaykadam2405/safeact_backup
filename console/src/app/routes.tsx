@@ -1,3 +1,5 @@
+import { usePlants } from '@/hooks/data'
+import { realWorkspace } from '@/auth/workspace'
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useMatch, useNavigationType, useParams } from 'react-router-dom'
 import { Login } from '@/auth/Login'
@@ -35,6 +37,7 @@ function ScopedApplication() {
   const navigation = useNavigationType()
   const previousPath = useRef(pathname)
   const { session } = useSession()
+  const directory = usePlants()
   const plantId = siteId ?? session!.homePlantId
   useEffect(() => {
     if (previousPath.current === pathname) return
@@ -49,6 +52,9 @@ function ScopedApplication() {
       return () => animation.cancel()
     }
   }, [pathname, navigation])
+  if (realWorkspace && siteId && !directory.some(plant => plant.id === siteId)) {
+    return <div className="app"><StatusBar /><main className="stage stage-wide"><h1>Plant not found</h1><Link to="/">Return home</Link></main></div>
+  }
   return <ConsoleProvider key={`${session!.userId}:${plantId}`} siteId={plantId}><div className="app"><StatusBar /><Outlet /></div></ConsoleProvider>
 }
 
@@ -63,13 +69,22 @@ function AnprRoute() {
 
 function LegacyRoute({ page }: { page: string }) {
   const { session } = useSession(), location = useLocation()
-  return <Navigate to={`/site/${session!.homePlantId}/${page}${location.search}`} replace />
+  return <Navigate to={session?.homePlantId ? `/site/${session.homePlantId}/${page}${location.search}` : '/'} replace />
 }
 
 function DiscoveryRoute() {
   const { siteId } = useParams()
   // The supplied proposal run is associated with the original Chakan fixture.
-  return siteId === 'chakan' ? <ReviewQueue /> : <section className="access-message"><h1>No review run supplied</h1><p>This plant has no discovery proposal run yet. Existing Chakan review data remains available in its own workspace.</p></section>
+  if (!realWorkspace && siteId === 'chakan') return <ReviewQueue />
+  return <section className="review">
+    <header className="rv-head workspace-heading"><h1>Discovery review</h1><span>0 proposals</span></header>
+    <div className="rv-body">
+      <section className="rv-stage" aria-label="Frame preview"><span>—</span></section>
+      <section className="panel"><h2>Proposal queue</h2>
+        <table><thead><tr><th>Frame</th><th>Detection</th><th>Verdict</th></tr></thead><tbody /></table>
+      </section>
+    </div>
+  </section>
 }
 
 function OperationsRoute() {

@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -102,7 +103,7 @@ export function ModuleRail() {
                 to={`${base}/module/${m.id}`}
                 glyph={MODULE_ICONS[m.icon] ?? ScanSearch}
                 label={m.name}
-                pip={m.readiness}
+                pip={realWorkspace ? undefined : m.readiness}
               />
             ))}
           </div>
@@ -115,11 +116,11 @@ export function ModuleRail() {
           </div>
 
           <div className="rail-foot">
-            <div className="rail-legend" aria-label="Module readiness legend">
+            {!realWorkspace && <div className="rail-legend" aria-label="Module readiness legend">
               <span><i className="pip live" /> Live</span>
               <span><i className="pip demo" /> Pilot</span>
               <span><i className="pip planned" /> Planned</span>
-            </div>
+            </div>}
             <Link className="rail-fleet-link" to="/">
               <ArrowLeft size={12} aria-hidden="true" />
               <span>All plants overview</span>

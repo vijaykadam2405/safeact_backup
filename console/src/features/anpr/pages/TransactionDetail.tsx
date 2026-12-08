@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useLocation } from 'react-router-dom';
 import { useNavigate, useParams } from '@/features/anpr/navigation';
 import { ArrowLeft, CheckCircle, Clock, Download, FileText } from 'lucide-react';
@@ -9,7 +10,7 @@ export default function TransactionDetail() {
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
-  const transactionId = id ?? 'GT-2026-00481';
+  const transactionId = id ?? (realWorkspace ? '' : 'GT-2026-00481');
   const [rawSaved] = useAnprCollection<Record<string, unknown>>('transactions', []);
 
   const ledger = mergeTransactionLedger(rawSaved);

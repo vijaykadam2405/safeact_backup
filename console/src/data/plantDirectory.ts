@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { readJson, writeJson } from '@/lib/storage'
 import { APPLIANCES, RESOLVED_MODULES } from '@/registry'
 import { PLANTS, type PlantSummary } from '@/registry/fleet'
@@ -9,8 +10,18 @@ export const PLANT_DIRECTORY_CHANGED = 'safeact:plants-changed'
 export const PLANT_SHIFTS = ['A', 'B', 'C', '24×7'] as const
 export const PLANT_LIVE_FPS_OPTIONS = [1, 2, 5] as const
 
+let backendSites: PlantSummary[] | null = null
+
+export function setBackendSites(sites: PlantSummary[] | null) {
+  backendSites = sites
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(PLANT_DIRECTORY_CHANGED))
+  }
+}
+
 export function listPlants(): PlantSummary[] {
-  return [...PLANTS, ...readJson<PlantSummary[]>(PLANT_DIRECTORY_KEY, [])]
+  if (backendSites !== null) return backendSites
+  return [...(realWorkspace ? [] : PLANTS), ...readJson<PlantSummary[]>(PLANT_DIRECTORY_KEY, [])]
 }
 
 const nameKey = (name: string) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
@@ -42,7 +53,7 @@ function buildDefaultEnabled(): Configuration['enabled'] {
   const enabled: Configuration['enabled'] = {}
   for (const mod of RESOLVED_MODULES) {
     enabled[mod.id] = Object.fromEntries(
-      mod.capabilities.map(cap => [cap.id, Boolean(cap.defaultOn) && cap.availability === 'available']),
+      mod.capabilities.map(cap => [cap.id, !realWorkspace && Boolean(cap.defaultOn) && cap.availability === 'available']),
     )
   }
   return enabled
@@ -53,6 +64,7 @@ function buildEmptyAssignment(): Configuration['assignment'] {
 }
 
 function savePlant(input: PlantInput, config?: PlantInitialConfig): PlantSummary {
+  if (backendSites !== null) throw new Error('Plants are managed by the connected site directory. Register this plant on the server.')
   const name = input.name.trim()
   const city = input.city.trim()
   const state = input.state.trim()

@@ -18,5 +18,5 @@ export const anprTabs: readonly NavItem[] = [
   { target: 'reports', label: 'Reports', permission: 'reports.view' },
   { target: 'audit', label: 'Activity', permission: 'operations.manage' },
   { target: 'users', label: 'Users', permission: 'operations.manage' },
-  { target: 'settings', label: 'Configuration', permission: 'operations.manage' },
+  { target: 'sub-models', label: 'Sub-models', permission: 'operations.manage' },
 ]

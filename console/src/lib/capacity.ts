@@ -94,17 +94,3 @@ export function computeLoad({ assignment, enabled, appliance, liveFps, cameras =
     needsSharding: armedCameras.length > appliance.shardAbove,
   }
 }
-
-/** Cost of one camera running one module, used by the inspector. */
-export function moduleCostPerCamera(
-  moduleId: string,
-  enabled: Record<string, Record<string, boolean>>,
-  appliance: ApplianceDef,
-  liveFps: number,
-): number {
-  const mod = RESOLVED_MODULES.find((m) => m.id === moduleId)
-  if (!mod) return 0
-  const flags = enabled[moduleId] ?? {}
-  const units = activeUnits(mod, flags)
-  return units * liveFps * appliance.pctPerUnitFps
-}

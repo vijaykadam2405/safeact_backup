@@ -1,8 +1,9 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useNavigate } from '@/features/anpr/navigation';
 import { Eye, ChevronRight, TrendingUp, AlertTriangle, Clock, FileText, CheckCircle, XCircle } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
-const recentDetections = [
+const recentDetections = realWorkspace ? [] : [
   { plate: 'MH 12 AB 4587', driver: 'Rajesh K.', company: 'ABC Logistics', time: '10:41:22', status: 'Approved', img: 'bg-blue-100' },
   { plate: 'KA 03 X 9921', driver: 'Unknown', company: 'Unregistered', time: '10:38:15', status: 'Pending', img: 'bg-slate-200' },
   { plate: 'DL 4C AB 1234', driver: 'Amit S.', company: 'Vendor FastFix', time: '10:35:01', status: 'Approved', img: 'bg-red-100' },
@@ -10,7 +11,7 @@ const recentDetections = [
   { plate: 'HR 26 BC 9901', driver: 'Rajesh Yadav', company: 'FastFreight', time: '10:22:10', status: 'Approved', img: 'bg-green-100' },
 ];
 
-const hourlyActivity = [
+const hourlyActivity = realWorkspace ? [] : [
   { h: '06', entries: 8, exits: 3 },
   { h: '07', entries: 15, exits: 9 },
   { h: '08', entries: 24, exits: 17 },
@@ -27,7 +28,7 @@ const verdictData = [
   { name: 'Denied',  value: 3,   color: 'var(--crit)' },
 ];
 
-const materialFlow = [
+const materialFlow = realWorkspace ? [] : [
   { name: 'Iron Ore',     inbound: 4200, outbound: 0 },
   { name: 'Limestone',    inbound: 3100, outbound: 0 },
   { name: 'Coal',         inbound: 2800, outbound: 0 },
@@ -35,13 +36,13 @@ const materialFlow = [
   { name: 'Cement',       inbound: 0,    outbound: 1000 },
 ];
 
-const overstayRows = [
+const overstayRows = realWorkspace ? [] : [
   { plate: 'MH 12 QQ 2021', driver: 'Satish Sawant', elapsed: '9h 40m', level: 'red' },
   { plate: 'UP 16 AT 7732', driver: 'Vipin Kumar',   elapsed: '6h 55m', level: 'amber' },
   { plate: 'GJ 01 ZZ 9090', driver: 'Manish Patel',  elapsed: '5h 30m', level: 'amber' },
 ];
 
-const docsExpiring = [
+const docsExpiring = realWorkspace ? [] : [
   { plate: 'DL 03 XY 8847', type: 'National Permit',      days: 2 },
   { plate: 'KA 51 MM 3020', type: 'Insurance',             days: 5 },
   { plate: 'HR 26 BC 9901', type: 'Fitness Certificate',   days: 6 },
@@ -69,32 +70,32 @@ export default function Dashboard({ shared = false }: { shared?: boolean }) {
 
       {/* ── Row 1: KPI tiles ── */}
       <div className="grid grid-cols-5 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5"><p className="text-[10px] font-bold text-slate-500 tracking-widest uppercase">Vehicles inside</p><p className="text-[30px] font-display font-bold text-slate-900">47</p><p className="text-[11px] text-slate-500 mt-1">47% yard capacity</p></div>
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5"><p className="text-[10px] font-bold text-slate-500 tracking-widest uppercase">Vehicles inside</p><p className="text-[30px] font-display font-bold text-slate-900">{realWorkspace ? '—' : '47'}</p><p className="text-[11px] text-slate-500 mt-1">{realWorkspace ? '—' : '47% yard capacity'}</p></div>
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
           <p className="text-[11px] font-semibold text-slate-500 tracking-wider uppercase">Entries Today</p>
-          <p className="text-[32px] font-display font-bold text-slate-900 leading-none mt-2">142</p>
+          <p className="text-[32px] font-display font-bold text-slate-900 leading-none mt-2">{realWorkspace ? '—' : '142'}</p>
           <div className="flex items-center gap-1 mt-3">
-            <TrendingUp size={12} className="text-green-600" />
-            <p className="text-[11px] text-green-600 font-medium">+12% vs yesterday</p>
+            {!realWorkspace && <TrendingUp size={12} className="text-green-600" />}
+            <p className="text-[11px] text-green-600 font-medium">{realWorkspace ? '—' : '+12% vs yesterday'}</p>
           </div>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
           <p className="text-[11px] font-semibold text-slate-500 tracking-wider uppercase">Exits Today</p>
-          <p className="text-[32px] font-display font-bold text-slate-900 leading-none mt-2">95</p>
-          <p className="text-[11px] text-slate-400 font-medium mt-3">Active flow stable</p>
+          <p className="text-[32px] font-display font-bold text-slate-900 leading-none mt-2">{realWorkspace ? '—' : '95'}</p>
+          <p className="text-[11px] text-slate-400 font-medium mt-3">{realWorkspace ? '—' : 'Active flow stable'}</p>
         </div>
 
         <div className="bg-red-50 border border-red-200 rounded-xl shadow-sm p-5">
           <p className="text-[11px] font-bold text-red-700 tracking-wider uppercase">Blocked Today</p>
-          <p className="text-[32px] font-display font-bold text-red-600 leading-none mt-2">1</p>
-          <p className="text-[11px] text-red-600 mt-3">Blacklist match</p>
+          <p className="text-[32px] font-display font-bold text-red-600 leading-none mt-2">{realWorkspace ? '—' : '1'}</p>
+          <p className="text-[11px] text-red-600 mt-3">{realWorkspace ? '—' : 'Blacklist match'}</p>
         </div>
 
         <div className="bg-amber-50 border border-amber-200 rounded-xl shadow-sm p-5">
           <p className="text-[11px] font-bold text-amber-700 tracking-wider uppercase">Verification Reqd</p>
-          <p className="text-[32px] font-display font-bold text-amber-600 leading-none mt-2">3</p>
-          <p className="text-[11px] text-amber-600 mt-3">Needs review</p>
+          <p className="text-[32px] font-display font-bold text-amber-600 leading-none mt-2">{realWorkspace ? '—' : '3'}</p>
+          <p className="text-[11px] text-amber-600 mt-3">{realWorkspace ? '—' : 'Needs review'}</p>
         </div>
       </div>
 
@@ -126,7 +127,7 @@ export default function Dashboard({ shared = false }: { shared?: boolean }) {
           <h3 className="text-[14px] font-display font-semibold text-slate-800 mb-3">Verdicts Today</h3>
           <div className="flex items-center justify-center">
             <PieChart width={130} height={130}>
-              <Pie data={verdictData} cx={65} cy={65} innerRadius={38} outerRadius={60} dataKey="value" paddingAngle={3}>
+              <Pie data={realWorkspace ? [] : verdictData} cx={65} cy={65} innerRadius={38} outerRadius={60} dataKey="value" paddingAngle={3}>
                 {verdictData.map((d, i) => <Cell key={i} fill={d.color} />)}
               </Pie>
             </PieChart>
@@ -138,7 +139,7 @@ export default function Dashboard({ shared = false }: { shared?: boolean }) {
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
                   <span className="text-[12px] text-slate-600">{d.name}</span>
                 </div>
-                <span className="font-mono font-bold text-[13px] text-slate-800">{d.value}</span>
+                <span className="font-mono font-bold text-[13px] text-slate-800">{realWorkspace ? '—' : d.value}</span>
               </div>
             ))}
           </div>
@@ -302,7 +303,7 @@ export default function Dashboard({ shared = false }: { shared?: boolean }) {
                   {icon}
                   <span className="text-[13px] text-slate-600">{label}</span>
                 </div>
-                <span className={`text-[15px] font-display font-bold ${color}`}>{value}</span>
+                <span className={`text-[15px] font-display font-bold ${color}`}>{realWorkspace ? '—' : value}</span>
               </div>
             ))}
           </div>

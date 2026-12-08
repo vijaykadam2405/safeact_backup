@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import type { Permission } from '@/auth/types'
 import type { ModelDefinition } from '@/domain/model'
 import { APPLIANCES, MODELS } from '@/registry'
@@ -20,6 +21,10 @@ export function addFleetBranches(
   const operator = operators[0]
   const hasInventory = operators.some(plant => inventories[plant.id])
 
+  const plantsHalfSpan = Math.max(0, ((plants.length - 1) / 2) * 68)
+  const reportY = Math.max(305, plantsHalfSpan + 115)
+  const applianceY = Math.min(-315, -plantsHalfSpan - 115)
+
   if (operator) {
     const builtIns = new Set(MODELS.map(model => model.id))
     const pinned = [
@@ -36,16 +41,16 @@ export function addFleetBranches(
       const enabled = placements.reduce((total, item) => total + item.enabled.size, 0)
       add({
         id: `fleet-model:${model.id}`, label: model.name, cluster: 'models', modelId: model.id,
-        status: model.status === 'absent' ? 'offline' : 'active', fileId: 'Model registry',
-        metric: assigned ? `${plural(assigned, 'camera')} · ${enabled} with checks on` : model.status === 'absent' ? 'Not available' : 'No camera assignments',
-        summary: model.classes.length ? `Registered detection classes: ${model.classes.map(item => item.label).join(', ')}.` : 'This model has no detection classes in the registry.',
+        status: model.status === 'absent' ? 'offline' : 'active', fileId: 'Sub-model',
+        metric: assigned ? `${plural(assigned, 'camera')} · ${enabled} with detections on` : model.status === 'absent' ? 'Not available' : 'No camera assignments',
+        summary: model.classes.length ? `Enabled detections: ${model.classes.map(item => item.label).join(', ')}.` : 'This sub-model has no detection classes in the registry.',
         route: modelPath(model.id, placements[0]?.plant.id),
-        position: { x: 738, y: (index - 3.5) * 70 }, kpis: [],
+        position: { x: 745, y: (index - pinned.length / 2) * 68 }, kpis: [],
         metadata: [
           { label: 'Registry status', value: model.status },
           { label: 'Registry version', value: model.version },
           { label: 'Camera assignments', value: String(assigned) },
-          { label: 'Cameras with checks on', value: String(enabled) },
+          { label: 'Cameras with detections on', value: String(enabled) },
         ],
         destinationLabel: 'Assigned cameras',
         destinations: placements.flatMap(({ plant, cameraIds }) => [...cameraIds].map(id => ({
@@ -57,20 +62,21 @@ export function addFleetBranches(
 
     const others = definitions.filter(model => !pinned.includes(model))
     add({
-      id: 'fleet:models', label: others.length ? `+${others.length} models` : 'Model catalogue', cluster: 'models',
+      id: 'fleet:models', label: others.length ? `+${others.length} sub-models` : 'Sub-model catalogue', cluster: 'models',
       status: 'active', fileId: 'Model registry', metric: hasInventory ? `${definitions.length} registered` : 'Loading definitions',
-      summary: 'Browse the current model catalogue and open individual model details.',
-      route: `/site/${operator.id}/registry`, position: { x: 738, y: (pinned.length - 3.5) * 70 }, kpis: [],
-      destinationLabel: 'More registered models',
+      summary: 'Browse all registered sub-models and open individual model details.',
+      route: `/site/${operator.id}/registry`, position: { x: 745, y: (pinned.length - pinned.length / 2) * 68 }, kpis: [],
+      destinationLabel: 'More registered sub-models',
       destinations: others.map(model => ({ label: `${model.name} · ${model.status}`, route: modelPath(model.id) })),
     }, ['workspace:registry'])
 
     APPLIANCES.forEach((appliance, index) => {
       const selected = operators.filter(plant => inventories[plant.id]?.configuration.applianceId === appliance.id)
+      if (realWorkspace && !selected.length) return
       add({
         id: `fleet-edge:${appliance.id}`, label: appliance.name, cluster: 'appliances',
         status: 'active', fileId: 'Edge appliance', metric: hasInventory ? `${plural(selected.length, 'plant')} selected` : 'Loading plant settings',
-        summary: appliance.detail, position: { x: -195 + index * 245, y: -345 }, kpis: [],
+        summary: appliance.detail, position: { x: -195 + index * 245, y: applianceY }, kpis: [],
         metadata: [
           { label: 'Link rating', value: `${appliance.linkMbps} Mbps` },
           { label: 'Capacity basis', value: appliance.evidence },
@@ -83,8 +89,8 @@ export function addFleetBranches(
 
   const evidencePlants = plants.filter(plant => can(plant.id, 'evidence.view'))
   if (!evidencePlants.length) return
-  const reportY = 278 + Math.max(0, plants.length - 6) * 72
   const evidence = EVIDENCE.filter(record => evidencePlants.some(plant => plant.id === record.siteId))
+  if (realWorkspace && !evidence.length) return
   const byCategory = EVENT_CATEGORIES.map(category => ({
     category, clips: evidence.filter(record => record.categoryId === category.id),
   }))

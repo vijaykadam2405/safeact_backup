@@ -6,8 +6,11 @@ export interface Session {
   expiresAt?: number
   userId: string
   name: string
+  email?: string
   role: Role
   homePlantId: string
+  authSource?: 'demo' | 'api'
+  sitePermissions?: Record<string, string[]>
 }
 
 export interface AccessGrant {

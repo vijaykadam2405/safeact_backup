@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import type { EventRecord } from './types'
 
 /**
@@ -108,7 +109,7 @@ export interface EvidenceClip extends EventRecord {
   acknowledgedBy?: string
 }
 
-export const EVIDENCE: EvidenceClip[] = [
+export const EVIDENCE: EvidenceClip[] = realWorkspace ? [] : [
   { id: 'v1', date: '2026-12-05', time: '11:42:07', severity: 'critical', moduleId: 'ppe', categoryId: 'ppe', siteId: 'chakan', cameraRef: 'C-06', cameraName: 'Demoulding line', headline: 'No helmet — 2 persons', detail: '2 of 5 persons without head protection for 14 s', verdict: 'confirmed', durationSec: 18, pass2: 'upheld' },
   { id: 'v2', date: '2026-12-05', time: '11:41:52', severity: 'critical', moduleId: 'vehicles', categoryId: 'nearmiss', siteId: 'chakan', cameraRef: 'C-12', cameraName: 'Despatch ramp', headline: 'Person inside swept path', detail: 'Closest approach 1.4 m at 11 km/h', verdict: 'confirmed', durationSec: 22, pass2: 'upheld' },
   { id: 'v3', date: '2026-12-05', time: '11:39:44', severity: 'critical', moduleId: 'ppe', categoryId: 'fire', siteId: 'bhiwadi', cameraRef: 'C-09', cameraName: 'Rebar cage shop', headline: 'Smoke detected', detail: 'Escalated to the hooter after 6 s', verdict: 'confirmed', durationSec: 40, pass2: 'upheld', acknowledgedBy: 'R. Mehta' },

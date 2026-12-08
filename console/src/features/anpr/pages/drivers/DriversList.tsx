@@ -49,7 +49,7 @@ export default function DriversList() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-[22px] font-display font-bold text-slate-900">Drivers Directory</h2>
-          <p className="text-[12px] text-slate-500 mt-0.5">{DRIVERS.length} registered drivers</p>
+          <p className="text-[12px] text-slate-500 mt-0.5">{drivers.length} registered drivers</p>
         </div>
         <div className="flex items-center gap-3">
           <button onClick={() => navigate('/drivers/add')}
@@ -83,7 +83,7 @@ export default function DriversList() {
                 <ChevronDown size={11} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>
             ))}
-            <span className="text-[11px] font-mono text-slate-400 pl-1">{filtered.length}/{DRIVERS.length}</span>
+            <span className="text-[11px] font-mono text-slate-400 pl-1">{filtered.length}/{drivers.length}</span>
           </div>
         </div>
 
@@ -141,7 +141,7 @@ export default function DriversList() {
         </div>
 
         <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-100 bg-slate-50/60">
-          <p className="text-[11px] text-slate-500">Showing <span className="font-semibold text-slate-700">{filtered.length}</span> of <span className="font-semibold text-slate-700">{DRIVERS.length}</span> drivers</p>
+          <p className="text-[11px] text-slate-500">Showing <span className="font-semibold text-slate-700">{filtered.length}</span> of <span className="font-semibold text-slate-700">{drivers.length}</span> drivers</p>
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { workspaceKey, realWorkspace } from '@/auth/workspace'
 import { notify } from "@/lib/notifications";
 import { inspectionTabs } from "@/features/modules/navigationTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -165,14 +166,15 @@ export function MetrologyWorkspace() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const rawSlug = splat.split("/")[0] || "dashboard";
-  const unknownSection = Boolean(rawSlug) && !TAB_SLUGS.has(rawSlug);
-  const slug = TAB_SLUGS.has(rawSlug) ? rawSlug : "dashboard";
+  const resolvedSlug = rawSlug === "configuration" ? "sub-models" : rawSlug;
+  const unknownSection = Boolean(resolvedSlug) && !TAB_SLUGS.has(resolvedSlug);
+  const slug = TAB_SLUGS.has(resolvedSlug) ? resolvedSlug : "dashboard";
   const base = `/site/${siteId}/module/metrology`;
 
   const cameras = useCameras(siteId);
   const assignments = useAssignments(siteId);
   const definitions = useModelDefinitions();
-  const storageKey = `safeact:metrology-dashboard:v1:${siteId}`;
+  const storageKey = workspaceKey(`safeact:metrology-dashboard:v1:${siteId}`);
 
   const [local, setLocal] = useState<LocalState>(() =>
     readLocalState(readJson(storageKey, null)),
@@ -359,7 +361,7 @@ export function MetrologyWorkspace() {
   const simApparentScale = Math.min(1.35, Math.max(0.45, simRefCalib.refDistanceM / testDistanceM));
 
   const liveCanvasSpec: MetrologySceneSpec | null = useMemo(() => {
-    if (!activeLiveStation) return null;
+    if (realWorkspace || !activeLiveStation) return null;
     if (simMode === "box") {
       return {
         cameraId: activeLiveStation.camera.id,
@@ -850,19 +852,12 @@ export function MetrologyWorkspace() {
                       ))}
                     </div>
                   ) : (
-                    <p className="ppe-empty-compact">No inspections in current scope.</p>
+                    <p className="ppe-empty-compact">—</p>
                   )}
                 </aside>
               </div>
             ) : (
-              <div className="ppe-empty">
-                <Ruler size={26} />
-                <h3>No calibrated metrology stations in view</h3>
-                <p>
-                  Calibrate a camera&apos;s mm/px target in Control Room or on the Tolerances
-                  &amp; calibration tab before running dimensional checks.
-                </p>
-              </div>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
 
@@ -872,7 +867,7 @@ export function MetrologyWorkspace() {
                 <span>Tolerance pass rate</span>
                 <ShieldCheck />
               </div>
-              <strong>{passRatePct !== null ? `${passRatePct}%` : "No data"}</strong>
+              <strong>{passRatePct !== null ? `${passRatePct}%` : "—"}</strong>
               <small>
                 {passCount} of {measurements.length} elements within band
               </small>
@@ -976,7 +971,7 @@ export function MetrologyWorkspace() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No dimensional data in this window.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
 
@@ -1031,7 +1026,7 @@ export function MetrologyWorkspace() {
                   </dl>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No active checks.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
           </div>
@@ -1088,7 +1083,7 @@ export function MetrologyWorkspace() {
                 </table>
               </div>
             ) : (
-              <p className="ppe-empty-compact">No element measurements recorded.</p>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </>
@@ -1669,17 +1664,19 @@ export function MetrologyWorkspace() {
       {/* =====================================================================
           4. CAMERAS & MODELS
          ===================================================================== */}
+      {slug === "sub-models" && !loading && !error && (
+        <div className="ppe-configuration">
+          <ModuleView
+            moduleId="metrology"
+            showHeader={false}
+            showAssignedCameras={false}
+            showBuiltInModels={false}
+          />
+        </div>
+      )}
+
       {slug === "coverage" && !loading && !error && (
         <div className="ppe-coverage-stack">
-          <div className="ppe-configuration">
-            <ModuleView
-              moduleId="metrology"
-              showHeader={false}
-              showAssignedCameras={false}
-              showBuiltInModels={false}
-            />
-          </div>
-
           <Panel
             title="Calibrated metrology stations"
             hint={`${calibratedStations.length} of ${visibleStations.length} calibrated · select a station to inspect live pixel-to-mm framing`}
@@ -1811,11 +1808,7 @@ export function MetrologyWorkspace() {
                 )}
               </div>
             ) : (
-              <div className="ppe-empty">
-                <Ruler size={26} />
-                <h3>No calibrated stations assigned</h3>
-                <p>Configure mm/px calibration in Control Room to onboard Metrology cameras.</p>
-              </div>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </div>

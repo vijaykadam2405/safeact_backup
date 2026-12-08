@@ -4,6 +4,7 @@ import { Building2, Camera, ChevronRight, Layers } from 'lucide-react'
 import type { ModelDefinition } from '@/domain/model'
 import { ModelRegistration } from '@/features/model-registry/AddModel'
 import type { PlantSummary } from '@/registry/fleet'
+import './atlas.css'
 
 const PlantRegistration = lazy(() => import('./PlantRegistration').then(m => ({ default: m.PlantRegistration })))
 

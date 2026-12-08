@@ -1,3 +1,5 @@
+import { realWorkspace } from '@/auth/workspace'
+import { useModelDefinitions } from '@/hooks/data'
 import { Navigate, useParams } from 'react-router-dom'
 import { moduleById } from '@/registry'
 import type { ResolvedCapability } from '@/registry'
@@ -37,6 +39,7 @@ export function ModuleView({
   const { cameras, enabled, assignment, appliance, liveFps } = useConsole()
   const mod = moduleId ? moduleById(moduleId) : undefined
 
+  const definitions = useModelDefinitions()
   if (!mod) return <Navigate to={`/site/${siteId}`} replace />
 
   const flags = enabled[mod.id] ?? {}
@@ -50,13 +53,16 @@ export function ModuleView({
             <Heading>{mod.name}</Heading>
             <InfoTooltip title={mod.name} description={mod.blurb} />
           </div>
-          <Tag kind={mod.readiness}>{mod.readiness}</Tag>
+          {!realWorkspace && <Tag kind={mod.readiness}>{mod.readiness}</Tag>}
         </div>
       )}
 
-      <Panel title="Module capabilities" hint="configured per camera inside Control Room">
+      <Panel title="Sub-models" hint="configured per camera inside Control Room">
         <div className="caps">
-          {mod.capabilities.map((cap) => {
+          {realWorkspace ? <table><thead><tr><th>Model</th><th>Version</th><th>Detection classes</th></tr></thead>
+            <tbody>{definitions.data?.filter(model => model.moduleIds.includes(mod.id)).map(model =>
+              <tr key={model.id}><td>{model.name}</td><td>{model.version}</td><td>{model.classes.map(check => check.label).join(', ') || '—'}</td></tr>
+            )}</tbody></table> : mod.capabilities.map((cap) => {
             const locked = cap.availability !== 'available'
             const on = Boolean(flags[cap.id]) && !locked
             const waiting = waitingOn(cap)
@@ -111,7 +117,7 @@ export function ModuleView({
 
       {showBuiltInModels && <Panel title="Models behind it" hint="Hatched cards mark models waiting for training">
         <div className="models">
-          {mod.models.map((m) => (
+          {!realWorkspace && mod.models.map((m) => (
             <ModelCard key={m.id} model={m} />
           ))}
         </div>

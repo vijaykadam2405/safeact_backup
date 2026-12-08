@@ -99,40 +99,42 @@ export function StatusBar() {
         </span>
       </Link>
 
-      <div className="bar-context">
-        <div className="plant-switcher-wrap">
-          <span className={`live-dot ${plant ? 'on' : ''}`} aria-hidden="true" />
-          <div className="plant-select-box">
-            <select
-              aria-label="Select authorised plant"
-              value={siteId ?? ''}
-              onChange={event => selectPlant(event.target.value)}
-            >
-              <option value="">{map ? 'All plants · Fleet' : 'All plants · Home'}</option>
-              {authorisedPlants.map(item => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({item.city})
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} className="select-chevron" aria-hidden="true" />
+      {(plant || map) && (
+        <div className="bar-context">
+          <div className="plant-switcher-wrap">
+            <span className={`live-dot ${plant ? 'on' : ''}`} aria-hidden="true" />
+            <div className="plant-select-box">
+              <select
+                aria-label="Select authorised plant"
+                value={siteId ?? ''}
+                onChange={event => selectPlant(event.target.value)}
+              >
+                <option value="">{map ? 'All plants · Fleet' : 'All plants · Home'}</option>
+                {authorisedPlants.map(item => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} ({item.city})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} className="select-chevron" aria-hidden="true" />
+            </div>
           </div>
-        </div>
 
-        {plant ? (
-          <div className="site-meta" title={`${plant.name} · ${plant.city}, ${plant.state}`}>
-            <span className="site-loc">
-              <MapPin size={12} aria-hidden="true" />
-              {plant.city}, {plant.state}
-            </span>
-            <span className="shift-pill">Shift {plant.shift}</span>
-          </div>
-        ) : (
-          <div className="site-meta">
-            <span className="site-loc">{authorisedPlants.length} authorised sites</span>
-          </div>
-        )}
-      </div>
+          {plant ? (
+            <div className="site-meta" title={`${plant.name} · ${plant.city}, ${plant.state}`}>
+              <span className="site-loc">
+                <MapPin size={12} aria-hidden="true" />
+                {plant.city}, {plant.state}
+              </span>
+              <span className="shift-pill">Shift {plant.shift}</span>
+            </div>
+          ) : (
+            <div className="site-meta">
+              <span className="site-loc">{authorisedPlants.length} authorised sites</span>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="bar-space" />
 

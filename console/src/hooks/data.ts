@@ -44,7 +44,7 @@ function useSyncedData<T>(load: () => Promise<T>, deps: unknown[]): AsyncState<T
 
 export const useModelDefinitions = () => useSyncedData(() => services.models.listDefinitions(), [])
 export const useModelInstances = (siteId: string) => useSyncedData(() => services.models.listInstances(siteId), [siteId])
-export const useCameras = (siteId: string) => useSyncedData(() => services.cameras.list(siteId), [siteId])
+export const useCameras = (siteId: string) => useSyncedData(() => siteId ? services.cameras.list(siteId) : Promise.resolve([]), [siteId])
 export const useAssignments = (siteId: string) => useSyncedData(() => services.cameras.listAssignments(siteId), [siteId])
 export function useFleetCameraCounts(siteIds: string[]) {
   const siteKey = JSON.stringify(siteIds)

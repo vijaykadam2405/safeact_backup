@@ -1,6 +1,6 @@
 import type { ModelDefinition } from './model'
 
-export type CameraProtocol = 'rtsp' | 'onvif' | 'http-mjpeg' | 'webrtc' | 'usb' | 'file'
+export type CameraProtocol = 'rtsps' | 'rtsp' | 'onvif' | 'http-mjpeg' | 'webrtc' | 'usb' | 'file'
 export type CameraStatus = 'online' | 'degraded' | 'offline' | 'disabled'
 export type CameraLifecycleState =
   | 'queued'
@@ -27,11 +27,15 @@ export interface Camera {
   id: string
   siteId: string
   name: string
+  assetTag?: string
   zone: string
   protocol: CameraProtocol
   host: string
   port?: number
   streamUrl: string
+  verifySsl?: boolean
+  caCertificateName?: string
+  caCertificatePem?: string
   /** Opaque reference; the credential itself never reaches the frontend. */
   credentialsRef?: string
   width: number
@@ -50,6 +54,10 @@ export interface Camera {
   stateUpdatedAt?: string
   profileId?: string
   agentId?: string
+  revision?: number
+  etag?: string
+  enabled?: boolean
+  healthMetricsAvailable?: boolean
 }
 
 export function deriveLifecycleState(camera: Pick<Camera, 'status' | 'lifecycleState'>): CameraLifecycleState {
@@ -101,6 +109,7 @@ export function cameraCompatibility(camera: Camera, def: ModelDefinition): Compa
 }
 
 const SCHEMES: Record<CameraProtocol, string[]> = {
+  rtsps: ['rtsps://'],
   rtsp: ['rtsp://', 'rtsps://'],
   onvif: ['http://', 'https://'],
   'http-mjpeg': ['http://', 'https://'],
@@ -130,7 +139,7 @@ export function validateCamera(input: Partial<Camera>): string[] {
     if (hasStreamUrlCredentials(trimmed)) {
       errors.push('Do not embed username or password inside the stream URL; use the dedicated credential fields instead.')
     }
-    if (['rtsp', 'onvif', 'http-mjpeg', 'webrtc'].includes(input.protocol)) {
+    if (['rtsps', 'rtsp', 'onvif', 'http-mjpeg', 'webrtc'].includes(input.protocol)) {
       const authority = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(trimmed)?.[1] ?? ''
       const cleanHost = authority.replace(/^[^@]*@/, '').replace(/:\d+$/, '')
       if (!cleanHost) errors.push('Stream URL must include a valid host or IP address.')

@@ -1024,7 +1024,7 @@ export function SystemMapPage() {
       { label: 'Models on', value: modelsOn.size },
     ] : []),
     ...(!siteId && operatorPlants.length && topology.data ? [{ label: 'Registered models', value: topology.data.definitions.length }] : []),
-    ...(alertPlants.length ? [{ label: 'Open alarms (demo)', value: alertPlants.reduce((total, plant) => total + plant.openAlarms, 0) }] : []),
+    ...(alertPlants.length ? [{ label: 'Open alarms', value: alertPlants.reduce((total, plant) => total + plant.openAlarms, 0) }] : []),
   ]
   const returnParams = new URLSearchParams(params)
   if (selectedNode) returnParams.set('inspect', selectedNode.id)
@@ -1047,7 +1047,7 @@ export function SystemMapPage() {
   if (isAdmin) {
     for (const node of nodes) {
       const target = { label: node.label, siteId: node.siteId ?? siteId, cameraId: node.cameraId, modelId: node.modelId }
-      if (node.id === 'core') addTargets.set(node.id, { ...target, actions: ['plant'] })
+      if (node.id === 'core' && session?.authSource !== 'api') addTargets.set(node.id, { ...target, actions: ['plant'] })
       if (node.cluster === 'plants') addTargets.set(node.id, { ...target, actions: ['camera'] })
       if (node.cluster === 'cameras') addTargets.set(node.id, { ...target, actions: ['assignment', 'model'] })
       if (node.id === 'fleet:models' || node.id === 'workspace:registry') addTargets.set(node.id, { ...target, actions: ['model'] })
@@ -1059,7 +1059,7 @@ export function SystemMapPage() {
   const scopeAdd: AddTarget = scopedCamera
     ? { label: scopedCamera.name, siteId, cameraId: scopedCamera.id, actions: ['assignment', 'model'] }
     : scopedPlant ? { label: scopedPlant.city, siteId, actions: ['camera', 'model'] }
-      : { label: 'Fleet', actions: ['plant', 'model'] }
+      : { label: 'Fleet', actions: session?.authSource === 'api' ? ['model'] : ['plant', 'model'] }
 
   return (
     <div className="atlas-root">
@@ -1069,7 +1069,13 @@ export function SystemMapPage() {
 
       <header className="atlas-top" ref={mastheadRef}>
         <div className="atlas-masthead">
-          <div className="atlas-brand"><h1>SafeAct <span>// Workflow</span></h1><small>Demo</small></div>
+          <div className="atlas-brand">
+            <Link className="atlas-action atlas-back-btn" to="/" aria-label="Back to Fleet Overview">
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back</span>
+            </Link>
+            <h1>SafeAct <span>// Workflow</span></h1>
+          </div>
           <nav className="atlas-scope-nav" aria-label="System Map scope">
             <button type="button" onClick={() => openScope()} aria-current={!siteId ? 'location' : undefined}>Fleet</button>
             {scopedPlant && <><ChevronRight size={13} aria-hidden="true" /><button type="button" onClick={() => openScope(siteId)} aria-current={!scopedCamera ? 'location' : undefined}>{scopedPlant.name}</button></>}
@@ -1110,7 +1116,6 @@ export function SystemMapPage() {
             </div>}
           </div>
           {!!stories.length && <button type="button" className="atlas-action" aria-pressed={storyActive} onClick={toggleAutoTraceStory}>{storyActive ? 'End tour' : 'Tour'}</button>}
-          <Link className="atlas-action" to="/"><ArrowLeft size={14} /> Home</Link>
         </div>
       </header>
 
@@ -1123,8 +1128,8 @@ export function SystemMapPage() {
 
       {topology.loading && !topology.data && siteKey && <div className="atlas-canvas-message" role="status">Loading camera inventory…</div>}
       {!visiblePlants.length && <div className="atlas-canvas-message">No plants are shared with this account.</div>}
-      {scopedCamera && !assignedModels.size && <div className="atlas-canvas-message">No models assigned. Use Configuration cart to add one.</div>}
-      {scopedCamera && assignedModels.size > 0 && !selectedNode && !saveNotice && <div className="atlas-canvas-message">Select a model to see its detection checks. Use On or Off on a model card to toggle all its checks.</div>}
+      {scopedCamera && !assignedModels.size && <div className="atlas-canvas-message">No sub-models assigned. Use Configuration cart to assign AI models and sub-models.</div>}
+      {scopedCamera && assignedModels.size > 0 && !selectedNode && !saveNotice && <div className="atlas-canvas-message">Select a sub-model to toggle its detections cleanly.</div>}
       {activeStory && <div className="atlas-tour">
         <div><strong>{activeStory.title}</strong><p>{activeStory.narrative}</p></div>
         <button type="button" className="atlas-icon-button" aria-label="Previous tour stop" onClick={() => stepStory(-1)}><ArrowLeft size={16} /></button>
@@ -1157,7 +1162,6 @@ export function SystemMapPage() {
       {dashboardOpen && <aside id="atlas-dashboard" className="atlas-dashboard" aria-label="Map dashboard">
         <div className="atlas-pane-header"><h2>{scopedCamera?.name ?? scopedPlant?.name ?? 'Fleet'} dashboard</h2><button type="button" className="atlas-icon-button" aria-label="Close dashboard" onClick={() => setDashboardOpen(false)}><X size={16} /></button></div>
         <div className="atlas-inspector-body">
-          <p className="atlas-config-hint">Frontend demo</p>
           <dl className="atlas-metrics" aria-label="Scope summary">
             {metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{metric.value}</dd></div>)}
           </dl>
@@ -1190,13 +1194,13 @@ export function SystemMapPage() {
               {selectedPlant && selectedPlant.id !== siteId && <button className="atlas-action primary" type="button" onClick={() => openScope(selectedPlant.id)}>Explore plant <ArrowRight size={14} /></button>}
               {selectedCamera && selectedCamera.cameraId !== scopedCamera?.id && <button className="atlas-action primary" type="button" onClick={() => openScope(selectedCamera.siteId, selectedCamera.cameraId)}>Explore camera <ArrowRight size={14} /></button>}
               {selectedNode.siteId && canView(selectedNode.siteId, 'operations.manage') && <button type="button" className="atlas-action" onClick={() => openCart(selectedNode.siteId!, selectedNode.cameraId)}>Configure</button>}
-              {selectedNode.route && <Link className="atlas-action" state={workspaceLink} to={selectedNode.route}>{selectedCamera ? 'Open model assignment' : 'Open workspace'} <ArrowRight size={14} /></Link>}
+              {selectedNode.route && <Link className="atlas-action" state={workspaceLink} to={selectedNode.route}>{selectedCamera ? 'Open AI & sub-models' : 'Open workspace'} <ArrowRight size={14} /></Link>}
             </div>
 
             {!!modelChecks.length && <section className="atlas-detail-section atlas-check-section" aria-label="Detection switches">
-              <h4>Detection checks</h4>
+              <h4>Enabled detections</h4>
               <button type="button" className="atlas-detection-switch atlas-model-switch" aria-pressed={selectedNode.detectionOn} disabled={savingDetection} onClick={() => void toggleDetection(selectedNode)}>
-                <Power size={16} aria-hidden="true" /> Model detection <strong>{selectedNode.detectionOn ? 'On' : 'Off'}</strong>
+                <Power size={16} aria-hidden="true" /> Sub-model detection <strong>{selectedNode.detectionOn ? 'On' : 'Off'}</strong>
               </button>
               <div className="atlas-check-list">
                 {modelChecks.map(check => <button key={check.id} type="button" className="atlas-detection-switch" aria-pressed={check.detectionOn} disabled={savingDetection} onClick={() => void toggleDetection(check)}>
@@ -1226,8 +1230,8 @@ export function SystemMapPage() {
             </section>}
 
             {events && <section className="atlas-detail-section">
-              <h4>Sample evidence <span>{events.length}</span></h4>
-              {!events.length && <p className="atlas-empty-text">No sample evidence for this view.</p>}
+              <h4>Evidence Room clips <span>{events.length}</span></h4>
+              {!events.length && <p className="atlas-empty-text">No recorded clips for this view.</p>}
               {events.slice(0, 5).map(event => <Link className="atlas-event" key={event.id} state={workspaceLink} to={`/site/${event.siteId}/evidence?clip=${encodeURIComponent(event.id)}`}>
                 <i className={`atlas-dot ${event.severity}`} /><span><strong>{event.headline}</strong><small>{event.cameraRef} · {event.time} · {event.severity}</small></span>
                 <ChevronRight size={14} />
@@ -1249,7 +1253,7 @@ export function SystemMapPage() {
         onPlant={plant => {
           setAddTarget(undefined)
           openScope(plant.id)
-          setSaveNotice(`${plant.name} (${plant.city}) added. Use + to add its first camera.`)
+          setSaveNotice(`${plant.name} (${plant.city}) added. Add cameras from Control Room or Configuration cart.`)
         }}
         onModel={model => {
           setAddTarget(undefined)

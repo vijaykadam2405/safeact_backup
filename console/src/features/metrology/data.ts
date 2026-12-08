@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import type { Camera, CameraAssignment } from "@/domain/camera";
 import type { ModelDefinition } from "@/domain/model";
 
@@ -344,6 +345,7 @@ export function buildMeasurements(
   zoneCapabilities: ZoneCapabilities,
   tolerances: ZoneTolerances,
 ): MetrologyMeasurement[] {
+  if (realWorkspace) return [];
   const ready = stations.filter((s) => s.calibrated && s.calibration);
   return ready.flatMap((station) => {
     const calib = station.calibration!;

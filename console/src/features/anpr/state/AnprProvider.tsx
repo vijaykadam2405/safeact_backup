@@ -1,3 +1,4 @@
+import { realWorkspace, workspaceKey } from '@/auth/workspace'
 import { notify as showNotice, type NoticeTone } from '@/lib/notifications'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { readJson, writeJson } from '@/lib/storage'
@@ -27,13 +28,13 @@ interface AnprContext {
 const Context = createContext<AnprContext | null>(null)
 
 export function AnprProvider({ siteId, children }: { siteId: string; children: ReactNode }) {
-  const { isAdmin } = useSession(), admin = isAdmin(siteId)
+  const { isAdmin, session } = useSession(), admin = isAdmin(siteId)
   const [role, setRoleState] = useState<Role>(() => getRole())
   const [state, setState] = useState<AnprState>(() => {
-    const saved = readJson<Partial<AnprState>>(`safeact:anpr:v2:${siteId}`, {})
+    const saved = readJson<Partial<AnprState>>(workspaceKey(`safeact:anpr:v2:${siteId}`), {})
     return { version: 2, values: saved.values ?? {}, collections: saved.collections ?? {}, activity: Array.isArray(saved.activity) ? saved.activity : [] }
   })
-  const [legacy] = useState(() => readJson<Record<string, unknown[]>>(`safeact:anpr:v1:${siteId}`, {}))
+  const [legacy] = useState(() => readJson<Record<string, unknown[]>>(workspaceKey(`safeact:anpr:v1:${siteId}`), {}))
   const [error, setError] = useState('')
   const notify = (message: string, tone: NoticeTone = 'success') => showNotice(tone, message)
   const input = useRef<HTMLInputElement>(null)
@@ -50,7 +51,12 @@ export function AnprProvider({ siteId, children }: { siteId: string; children: R
     setRole(role === 'admin' ? 'security' : 'admin')
   }
 
-  const operator = useMemo(() => getOperatorInfo(role), [role])
+  const operator = useMemo(() => {
+    const info = getOperatorInfo(role)
+    if (!realWorkspace) return info
+    const name = session?.name ?? ''
+    return { ...info, name, initials: name.slice(0, 1), gate: '' }
+  }, [role, session?.name])
   const isSecurityPov = role === 'security'
   const isAdminPov = role === 'admin'
 
@@ -86,7 +92,7 @@ export function AnprProvider({ siteId, children }: { siteId: string; children: R
   })
 
   useEffect(() => {
-    if (admin) setError(writeJson(`safeact:anpr:v2:${siteId}`, state) ? '' : 'Changes remain in this session because browser storage is unavailable.')
+    if (admin) setError(writeJson(workspaceKey(`safeact:anpr:v2:${siteId}`), state) ? '' : 'Changes remain in this session because browser storage is unavailable.')
   }, [state, siteId, admin])
 
   const update: Dispatch<SetStateAction<AnprState>> = next => { if (admin) setState(next) }
@@ -156,9 +162,10 @@ export function useAnprField<T>(key: string, initial: T | (() => T)): [T, Dispat
 
 export function useAnprCollection<T>(key: string, initial: T[]): [T[], Dispatch<SetStateAction<T[]>>] {
   const { state, update } = useAnpr()
-  const value = (state.collections[key] as T[] | undefined) ?? initial
+  const baseline = realWorkspace ? [] : initial
+  const value = (state.collections[key] as T[] | undefined) ?? baseline
   const setValue: Dispatch<SetStateAction<T[]>> = next => update(previous => {
-    const current = (previous.collections[key] as T[] | undefined) ?? initial
+    const current = (previous.collections[key] as T[] | undefined) ?? baseline
     return { ...previous, collections: { ...previous.collections, [key]: typeof next === 'function' ? next(current) : next } }
   })
   return [value, setValue]

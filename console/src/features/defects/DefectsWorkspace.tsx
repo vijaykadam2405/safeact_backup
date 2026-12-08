@@ -1,3 +1,4 @@
+import { workspaceKey } from '@/auth/workspace'
 import { notify } from "@/lib/notifications";
 import { inspectionTabs } from "@/features/modules/navigationTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +19,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  EyeOff,
   Grid2x2,
   LayoutGrid,
   List,
@@ -164,7 +164,7 @@ export function DefectsWorkspace() {
   const [params, setParams] = useSearchParams();
   const canViewEvidence = can(siteId, "evidence.view");
 
-  const storageKey = `safeact:defects-dashboard:v1:${siteId}`;
+  const storageKey = workspaceKey(`safeact:defects-dashboard:v1:${siteId}`);
   const [local, setLocal] = useState<LocalState>(() =>
     readLocalState(readJson(storageKey, {})),
   );
@@ -205,7 +205,7 @@ export function DefectsWorkspace() {
     location.pathname.slice(base.length).replace(/^\/+|\/+$/g, "") || "dashboard";
   const slug =
     rawSlug === "configuration"
-      ? "coverage"
+      ? "sub-models"
       : rawSlug === "overview"
         ? "dashboard"
         : rawSlug === "records"
@@ -742,13 +742,7 @@ export function DefectsWorkspace() {
                 </aside>
               </div>
             ) : (
-              <div className="ppe-notice" style={{ margin: 16 }}>
-                <EyeOff size={18} />
-                <span>
-                  No inspection cameras are assigned to Surface &amp; Weld Defects for this plant.
-                </span>
-                <Link to={`${base}/coverage`}>Check stations &amp; models</Link>
-              </div>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
 
@@ -865,7 +859,7 @@ export function DefectsWorkspace() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No inspections recorded in scope.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
 
@@ -920,7 +914,7 @@ export function DefectsWorkspace() {
                   </dl>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No surface or weld defects flagged.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
           </div>
@@ -1424,17 +1418,19 @@ export function DefectsWorkspace() {
       {/* =====================================================================
           4. STATIONS & MODELS
          ===================================================================== */}
+      {slug === "sub-models" && !loading && !error && (
+        <div className="ppe-configuration">
+          <ModuleView
+            moduleId="defects"
+            showHeader={false}
+            showAssignedCameras={false}
+            showBuiltInModels={false}
+          />
+        </div>
+      )}
+
       {slug === "coverage" && !loading && !error && (
         <div className="ppe-coverage-stack">
-          <div className="ppe-configuration">
-            <ModuleView
-              moduleId="defects"
-              showHeader={false}
-              showAssignedCameras={false}
-              showBuiltInModels={false}
-            />
-          </div>
-
           <Panel
             title="Assigned Surface &amp; Weld inspection stations"
             hint={`${readyCameras.length} of ${visibleAssigned.length} operational · select a camera to watch live detections`}
@@ -1537,9 +1533,7 @@ export function DefectsWorkspace() {
                 )}
               </div>
             ) : (
-              <p className="ppe-empty">
-                No cameras are assigned to Surface &amp; Weld Defects in this plant yet.
-              </p>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </div>

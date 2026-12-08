@@ -1,3 +1,4 @@
+import { workspaceKey } from '@/auth/workspace'
 import { notify } from "@/lib/notifications";
 import { inspectionTabs } from "@/features/modules/navigationTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +19,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  EyeOff,
   LayoutGrid,
   List,
   Package,
@@ -158,7 +158,7 @@ export function VehiclesWorkspace() {
   const [params, setParams] = useSearchParams();
   const canViewEvidence = can(siteId, "evidence.view");
 
-  const storageKey = `safeact:vehicles-dashboard:v1:${siteId}`;
+  const storageKey = workspaceKey(`safeact:vehicles-dashboard:v1:${siteId}`);
   const [local, setLocal] = useState<LocalState>(() =>
     readLocalState(readJson(storageKey, {})),
   );
@@ -195,7 +195,7 @@ export function VehiclesWorkspace() {
     location.pathname.slice(base.length).replace(/^\/+|\/+$/g, "") || "dashboard";
   const slug =
     rawSlug === "configuration"
-      ? "coverage"
+      ? "sub-models"
       : rawSlug === "overview"
         ? "dashboard"
         : rawSlug === "records"
@@ -643,16 +643,6 @@ export function VehiclesWorkspace() {
             </article>
           </div>
 
-          {!assignedCoverage.length && (
-            <div className="ppe-notice">
-              <EyeOff size={18} />
-              <span>
-                No cameras are assigned to Industrial Vehicles for this plant yet. Assign yard cameras in Control Room to monitor live traffic.
-              </span>
-              <Link to={`${base}/coverage`}>View model &amp; camera readiness</Link>
-            </div>
-          )}
-
           <div className="ppe-overview-charts">
             <Panel
               title="Vehicle movements &amp; safety alerts"
@@ -720,7 +710,7 @@ export function VehiclesWorkspace() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No vehicle transits recorded in scope.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
 
@@ -775,7 +765,7 @@ export function VehiclesWorkspace() {
                   </dl>
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No open vehicle alerts in scope.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
           </div>
@@ -813,7 +803,7 @@ export function VehiclesWorkspace() {
                   ))}
                 </div>
               ) : (
-                <p className="ppe-empty-compact">No fleet activity in scope.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
 
@@ -884,7 +874,7 @@ export function VehiclesWorkspace() {
                   )}
                 </>
               ) : (
-                <p className="ppe-empty-compact">No active bays or stockyard zones in scope.</p>
+                <p className="ppe-empty-compact">—</p>
               )}
             </Panel>
           </div>
@@ -936,7 +926,7 @@ export function VehiclesWorkspace() {
                 ))}
               </div>
             ) : (
-              <p className="ppe-empty-compact">No open yard incidents in scope.</p>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </>
@@ -1401,17 +1391,19 @@ export function VehiclesWorkspace() {
       {/* =====================================================================
           4. CAMERAS & MODELS — Capabilities Above + Assigned Cameras & Live View
          ===================================================================== */}
+      {slug === "sub-models" && !loading && !error && (
+        <div className="ppe-configuration">
+          <ModuleView
+            moduleId="vehicles"
+            showHeader={false}
+            showAssignedCameras={false}
+            showBuiltInModels={false}
+          />
+        </div>
+      )}
+
       {slug === "coverage" && !loading && !error && (
         <div className="ppe-coverage-stack">
-          <div className="ppe-configuration">
-            <ModuleView
-              moduleId="vehicles"
-              showHeader={false}
-              showAssignedCameras={false}
-              showBuiltInModels={false}
-            />
-          </div>
-
           <Panel
             title="Assigned Industrial Vehicles cameras"
             hint={`${readyCameras.length} of ${visibleAssigned.length} operational · select a camera to watch live detections`}
@@ -1514,9 +1506,7 @@ export function VehiclesWorkspace() {
                 )}
               </div>
             ) : (
-              <p className="ppe-empty">
-                No cameras are assigned to Industrial Vehicles in this plant yet.
-              </p>
+              <p className="ppe-empty-compact">—</p>
             )}
           </Panel>
         </div>

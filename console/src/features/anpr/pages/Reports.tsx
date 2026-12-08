@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useParams } from 'react-router-dom';
 import { useNavigate } from '@/features/anpr/navigation';
 import { useSession } from '@/auth/SessionProvider';
@@ -75,7 +76,7 @@ export default function Reports() {
   }
   const period: Period = segment === 'yearly' ? 'yearly' : segment === 'monthly' ? 'monthly' : 'daily';
 
-  const data = period === 'daily' ? DAILY_DATA : period === 'monthly' ? MONTHLY_DATA : YEARLY_DATA;
+  const data = realWorkspace ? [] : period === 'daily' ? DAILY_DATA : period === 'monthly' ? MONTHLY_DATA : YEARLY_DATA;
   const totalEntries = data.reduce((s, d) => s + d.entries, 0);
   const totalExits   = data.reduce((s, d) => s + d.exits,   0);
   const totalBlocked = data.reduce((s, d) => s + d.blocked, 0);

@@ -4,12 +4,13 @@ import { Camera, Cpu } from 'lucide-react'
 import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { InfoTooltip } from '@/components/InfoTooltip'
 import { useCameras } from '@/hooks/data'
+import { services } from '@/services'
+import { API_BASE_URL } from '@/services/api/config'
 import { useConsole } from '@/state/console'
 import { LiveWall } from './ControlRoom'
 import { CameraInventory } from './CameraInventory'
 import { Assignment } from './Assignment'
 import { CameraHealth } from './CameraHealth'
-import { LiveProvisioningPanel } from './LiveProvisioningPanel'
 import { subscribeProvisioning, type ProvisioningSummary } from './provisioningEngine'
 
 export type ControlTabId = (typeof TABS)[number]['id']
@@ -76,6 +77,9 @@ export function ControlRoom() {
           </div>
           <p className="control-subtitle">
             Register cameras, assign AI detection pipelines, and monitor live plant streams.
+            {services.source === 'api' && (
+              <> · <strong>Camera API connected ({API_BASE_URL})</strong> </>
+            )}
           </p>
         </div>
 
@@ -127,13 +131,6 @@ export function ControlRoom() {
           </button>
         ))}
       </div>
-
-      {tab !== 'live' && (
-        <LiveProvisioningPanel
-          siteId={siteId}
-          onFixCamera={(cameraId) => selectTab('cameras', { edit: cameraId })}
-        />
-      )}
 
       <div className="control-panel" id="control-panel" role="tabpanel" aria-labelledby={`control-tab-${tab}`} tabIndex={0}>
         {tab === 'live' && <LiveWall onConfigureCamera={(cameraId) => selectTab('models', { camera: cameraId })} />}

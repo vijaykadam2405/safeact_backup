@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
@@ -56,7 +57,7 @@ export function ModelDetail() {
   const definitions = useModelDefinitions();
 
   const def = definitions.data?.find((item) => item.id === modelId);
-  const builtIn = MODELS.find((item) => item.id === modelId);
+  const builtIn = realWorkspace ? undefined : MODELS.find((item) => item.id === modelId);
 
   const [deployments, setDeployments] = useState<PlantDeploymentInfo[]>([]);
   const [deploymentsLoading, setDeploymentsLoading] = useState(true);

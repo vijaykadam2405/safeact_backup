@@ -37,6 +37,6 @@ export function operationsSections(id: OperationsModuleId) {
     { id: 'overview', label: 'Overview' },
     { id: 'records', label: workspace.records },
     { id: 'coverage', label: workspace.coverage },
-    { id: 'configuration', label: 'Models & specs' },
+    { id: 'configuration', label: 'Sub-models' },
   ]
 }

@@ -1,3 +1,4 @@
+import { formatIstClock } from "@/lib/formatIstClock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Download, Film, Pause, Play, RotateCcw } from "lucide-react";
 import type {
@@ -8,19 +9,6 @@ import type {
 } from "./data";
 
 const CLIP_SECONDS = 12;
-
-function formatIstClock(iso: string, offsetSec = 0) {
-  return new Date(Date.parse(iso) + offsetSec * 1000).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
-}
 
 export interface OpticalSceneItem {
   cameraId: string;

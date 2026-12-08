@@ -1,3 +1,4 @@
+import { realWorkspace } from '@/auth/workspace'
 import { useState } from 'react';
 import { useAnpr, useAnprCollection } from '../../state/AnprProvider';
 import { DRIVERS } from './DriversList';
@@ -71,7 +72,7 @@ export default function AddDriver() {
   const canSave = Boolean(fullName.trim() && mobile.trim() && dlNo.trim() && dlValidity && DOCS.filter(doc => doc.required).every(doc => uploads[doc.key]));
   function saveDriver() {
     if (!canSave) return;
-    setDrivers(previous => [{ id: driverId, name: fullName, phone: mobile, dl: dlNo, dlExp: dlValidity, docStatus: 'Valid', avail: 'Available', lastVisit: 'No visits' }, ...previous]);
+    setDrivers(previous => [{ id: driverId, name: fullName, phone: mobile, dl: dlNo, dlExp: dlValidity, docStatus: realWorkspace ? 'Unverified' : 'Valid', avail: realWorkspace ? '—' : 'Available', lastVisit: 'No visits' }, ...previous]);
     log('Driver registered', fullName);
     setSaved(true);
   }
