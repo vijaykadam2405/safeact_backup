@@ -2,7 +2,7 @@
 
 Current frontend structure: [architecture and migration map](../docs/FRONTEND_STRUCTURE.md).
 Implemented foundations and remaining work: [implementation status](../docs/IMPLEMENTATION_STATUS.md).
-With the API URL unset, the application opens a local Admin/User demo sign-in. The demo Admin has full access to all plants and pages; the demo User sees only explicitly shared insights.
+Sign in with `admindemo@actin.co.in` and `admin123`. The current development and production builds both use the demo workspace.
 Existing pages now live under `src/features/`, with routing in `src/app/routes.tsx`.
 
 Single entry point for every SafeAct detection module: ANPR, PPE, industrial
@@ -33,10 +33,11 @@ VITE_GOOGLE_MAPS_API_KEY=
 
 | Location | Responsibility |
 |---|---|
-| `src/config/env.ts` | Reads the backend base URL and optional Google Maps browser key. |
+| `src/config/env.ts` | Enforces demo mode and reads the optional Google Maps browser key. |
 | `src/services/api/config.ts` | Selects backend mode when the normalized API URL is populated. |
 | `src/services/api/http.ts` | Sends JSON requests, bearer tokens and revision headers. Handles timeouts, errors and response headers. |
 | `src/services/api/auth.ts` | Backend login, session restoration and site memberships. |
+| `src/services/api/users.ts` | Operational user-directory and membership adapter, inactive in the demo build. |
 | `src/services/api/cameras.ts` | HTTP camera inventory, individual create/update and connection probes. |
 | `src/services/contracts.ts`, `src/services/index.ts`, `src/services/mock/` | Shared contracts, adapter selection and demo implementations. Models, analytics and sharing still use the demo service. The HTTP camera adapter has limited batch, deletion and assignment support. |
 
